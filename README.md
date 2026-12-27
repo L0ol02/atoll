@@ -30,10 +30,10 @@ Atoll copies itself to `%LOCALAPPDATA%\Programs\Atoll` when it installs its firs
 [`catalog.json`](catalog.json) lists the apps. Atoll reads it at every start, so **a new app appears without a new Atoll**.
 
 ```
-python scripts/publish.py winreef 0.3.0 path/to/release-files --upload
+python scripts/publish.py winreef 0.3.0 path/to/release-files
 ```
 
-This uploads the files to a release here and updates the catalogue. Commit `catalog.json` afterwards: from then on every Atoll offers the new version. For a new app, first add its entry:
+This copies the files to [`packages`](packages) and updates the catalogue. Commit and push both: from then on every Atoll offers the new version. For a new app, first add its entry:
 
 | Field | Meaning |
 |---|---|
@@ -47,7 +47,7 @@ This uploads the files to a release here and updates the catalogue. Commit `cata
 
 ## Publish a new Atoll
 
-Raise `version` in `Cargo.toml` and push the tag `atoll-<version>`. GitHub builds and tests it, then publishes `Atoll.exe`. To offer it to the copies already installed, download that file and run `python scripts/publish.py atoll <version> path/to/folder`, then commit `catalog.json`.
+Raise `version` in `Cargo.toml`, push, and publish a GitHub release with the tag `atoll-<version>`. GitHub builds and tests it, then attaches `Atoll.exe` after a few minutes. To offer it to the copies already installed, download that file and run `python scripts/publish.py atoll <version> path/to/folder`, then commit `catalog.json`.
 
 ## Command line
 

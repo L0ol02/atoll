@@ -12,12 +12,12 @@
       "icon": "icons/winisland.png",
       "exe": "WinIsland.exe",
       "portable": {
-        "url": "https://github.com/L0ol02/atoll/releases/download/winisland-2.0.0-beta.8/WinIsland-2.0.0-beta.8-portable.zip",
+        "url": "packages/winisland/WinIsland-2.0.0-beta.8-portable.zip",
         "size": 1139092,
         "sha256": "beb1c463a6ce8dd9e221312fad4a9ff3678cd200a3ef30c3afdccce81b21e664"
       },
       "setup": {
-        "url": "https://github.com/L0ol02/atoll/releases/download/winisland-2.0.0-beta.8/WinIsland-Setup-v2.0.0-beta.8.exe",
+        "url": "packages/winisland/WinIsland-Setup-v2.0.0-beta.8.exe",
         "size": 2851876,
         "sha256": "216b6e8a26bde4d7d4738044d53361c2368d34bdf3114d89c3262338fe669b05",
         "key": "{092F542C-8D43-4E49-B6A8-69A03702070D}_is1"
@@ -38,7 +38,7 @@
       "icon": "icons/winreef.png",
       "exe": "WinReef.exe",
       "portable": {
-        "url": "https://github.com/L0ol02/atoll/releases/download/winreef-0.3.0/WinReef-0.3.0-portable.zip",
+        "url": "packages/winreef/WinReef-0.3.0-portable.zip",
         "size": 703086,
         "sha256": "7ce9b8fa4be3f7561c8087915b5c46f674b83aca8a4b9be8116c04460a5ebb42"
       },

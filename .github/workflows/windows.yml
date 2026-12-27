@@ -2,7 +2,8 @@ name: Windows
 on:
   push:
     branches: ['**']
-    tags: ['atoll-*']
+  release:
+    types: [published]
   pull_request:
 permissions:
   contents: read
@@ -40,9 +41,9 @@ jobs:
         with:
           name: Atoll
           path: qa-out
-  # Pushing the tag atoll-<version> publishes the Atoll.exe that passed every check above.
+  # Publishing a release atoll-<version> attaches the Atoll.exe that passed every check above.
   release:
-    if: startsWith(github.ref, 'refs/tags/atoll-')
+    if: github.event_name == 'release' && startsWith(github.ref_name, 'atoll-')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -52,12 +53,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Atoll
-      - name: Publish Atoll.exe
+      - name: Attach Atoll.exe
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           grep -qx "version = \"${TAG#atoll-}\"" Cargo.toml
           sha256sum Atoll.exe > SHA256SUMS.txt
-          gh release create "$TAG" Atoll.exe SHA256SUMS.txt --verify-tag --latest --title "Atoll ${TAG#atoll-}" \
-            --notes 'Download **Atoll.exe**, open it and choose what to install. It gets the apps and keeps them up to date. For Windows 10 and 11. The file is not signed, so SmartScreen may ask for confirmation the first time.'
+          gh release upload "$TAG" Atoll.exe SHA256SUMS.txt

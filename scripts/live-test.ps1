@@ -112,4 +112,12 @@ Assert '--exit closes it' ($window.WaitForExit(5000))
 Assert 'remove while open' ((Atoll @('--catalog', $two, '--remove', 'sample')) -eq 0)
 Assert 'only the user''s file stays' (((Get-ChildItem $home1 -Recurse -File -Force).Name -join ',') -eq 'notes.txt')
 Assert 'nothing left in Windows' (-not (Test-Path "$keys\Atoll.sample") -and -not (Test-Path $link) -and -not (Get-ItemProperty $run).PSObject.Properties['Sample'])
+
+# The catalogue and packages that everybody downloads.
+foreach ($id in 'winisland', 'winreef') { Assert "public $id" ((Atoll @('--zip', $id, $work)) -eq 0) }
+Assert 'install the public WinIsland' ((Atoll @('--install', 'winisland')) -eq 0)
+Assert 'its version' ((Get-ItemPropertyValue "$keys\{092F542C-8D43-4E49-B6A8-69A03702070D}_is1" DisplayVersion) -eq
+    ((Get-Content "$PSScriptRoot\..\catalog.json" -Raw -Encoding UTF8 | ConvertFrom-Json).apps[0].version))
+Assert 'install the public WinReef' ((Atoll @('--install', 'winreef')) -eq 0)
+foreach ($id in 'winisland', 'winreef') { Assert "remove $id" ((Atoll @('--remove', $id)) -eq 0) }
 Write-Host 'LIVE TEST PASSED'
