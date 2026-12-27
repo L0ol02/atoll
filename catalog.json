@@ -4,7 +4,7 @@
     {
       "id": "winisland",
       "name": "WinIsland",
-      "version": "2.0.0-beta.8",
+      "version": "2.0.0",
       "about": {
         "it": "Un'isola sempre a portata di mano sul desktop: musica, volume, app preferite, timer e file da tenere da parte.",
         "en": "An island that is always at hand on the desktop: music, volume, favourite apps, a timer and files to keep aside."
@@ -12,14 +12,14 @@
       "icon": "icons/winisland.png",
       "exe": "WinIsland.exe",
       "portable": {
-        "url": "packages/winisland/WinIsland-2.0.0-beta.8-portable.zip",
-        "size": 1139092,
-        "sha256": "beb1c463a6ce8dd9e221312fad4a9ff3678cd200a3ef30c3afdccce81b21e664"
+        "url": "packages/winisland/WinIsland-2.0.0-portable.zip",
+        "size": 1139153,
+        "sha256": "7ea333761a224ba4f63292e2a3e1ad34153fe934847898262b4119b61b962e02"
       },
       "setup": {
-        "url": "packages/winisland/WinIsland-Setup-v2.0.0-beta.8.exe",
-        "size": 2851876,
-        "sha256": "216b6e8a26bde4d7d4738044d53361c2368d34bdf3114d89c3262338fe669b05",
+        "url": "packages/winisland/WinIsland-Setup-v2.0.0.exe",
+        "size": 2851818,
+        "sha256": "1f97116414c7f5393f788d9de9ce1a7b483fc8f87f68b6354c9c324a121defbb",
         "key": "{092F542C-8D43-4E49-B6A8-69A03702070D}_is1"
       },
       "close": {
