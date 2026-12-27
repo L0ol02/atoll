@@ -11,7 +11,7 @@ use windows::{
     Win32::{
         Foundation::{CloseHandle, HANDLE},
         System::Com::{CoCreateInstance, CoTaskMemFree, IPersistFile, CLSCTX_INPROC_SERVER},
-        UI::Shell::{IShellLinkW, SHGetKnownFolderPath, ShellLink, KNOWN_FOLDER_FLAG},
+        UI::Shell::{IShellLinkW, SHGetKnownFolderPath, ShellLink, KF_FLAG_CREATE},
     },
 };
 
@@ -37,7 +37,7 @@ impl Drop for Handle {
 }
 pub fn folder(id: &GUID) -> Result<PathBuf, String> {
     unsafe {
-        let path = SHGetKnownFolderPath(id, KNOWN_FOLDER_FLAG(0), None).map_err(|e| e.message())?;
+        let path = SHGetKnownFolderPath(id, KF_FLAG_CREATE, None).map_err(|e| e.message())?;
         let result = path.to_string().map_err(|e| e.to_string());
         CoTaskMemFree(Some(path.0.cast()));
         result.map(PathBuf::from)

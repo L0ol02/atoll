@@ -98,7 +98,7 @@ pub enum Hit {
 /// A question in front of the page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ask {
-    Remove(Entry),
+    Remove(Box<Entry>),
     RemoveAtoll,
 }
 /// Steps that open other windows, done once the state is free again.
@@ -473,7 +473,7 @@ impl App {
                 Err(error) => self.say(error),
             },
             Do::Remove => {
-                self.ask = Some(Ask::Remove(app));
+                self.ask = Some(Ask::Remove(app.into()));
                 self.appear();
             }
             Do::Cancel => {
@@ -521,7 +521,7 @@ impl App {
     }
     fn confirm(&mut self) {
         match self.ask.take() {
-            Some(Ask::Remove(app)) => self.start(Job::Remove(app)),
+            Some(Ask::Remove(app)) => self.start(Job::Remove(*app)),
             Some(Ask::RemoveAtoll) => {
                 self.panel = false;
                 match apps::remove_self() {
@@ -832,7 +832,7 @@ impl App {
                 .card(id)
                 .is_some_and(|c| c.installed.is_some() && c.stage.is_none())
             {
-                self.ask = Some(Ask::Remove(app));
+                self.ask = Some(Ask::Remove(app.into()));
                 self.appear();
             }
         }

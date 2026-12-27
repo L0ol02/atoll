@@ -114,7 +114,7 @@ pub fn render(folder: &Path) -> Result<(), String> {
         app.panel = true;
         shot(app, folder, &name("settings"), size, 1.0)?;
         app.panel = false;
-        app.ask = Some(Ask::Remove(app.catalog.apps[1].clone()));
+        app.ask = Some(Ask::Remove(app.catalog.apps[1].clone().into()));
         shot(app, folder, &name("remove"), size, 1.0)?;
         app.ask = None;
     }

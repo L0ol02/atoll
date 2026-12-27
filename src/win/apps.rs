@@ -23,7 +23,7 @@ use windows::{
             },
         },
         UI::{
-            Shell::{FOLDERID_Programs, FOLDERID_UserProgramFiles, ShellExecuteW},
+            Shell::{FOLDERID_LocalAppData, FOLDERID_Programs, ShellExecuteW},
             WindowsAndMessaging::{FindWindowExW, PostMessageW, SW_SHOWNORMAL, WM_CLOSE},
         },
     },
@@ -39,7 +39,7 @@ pub struct Installed {
 }
 /// `%LOCALAPPDATA%\Programs`, where apps for one user belong.
 fn programs() -> Result<PathBuf, String> {
-    folder(&FOLDERID_UserProgramFiles)
+    Ok(folder(&FOLDERID_LocalAppData)?.join("Programs"))
 }
 fn key(app: &App) -> String {
     match &app.setup {
@@ -203,9 +203,7 @@ pub fn install(app: &App, data: &[u8]) -> Result<(), String> {
         .to_string()
     })?;
     if was_open {
-        let _ = Command::new(now.folder.join(&app.exe))
-            .current_dir(&now.folder)
-            .spawn();
+        launch(&now.folder.join(&app.exe));
     }
     Ok(())
 }
