@@ -86,14 +86,20 @@ Assert 'and changes nothing' ((Get-ItemPropertyValue "$keys\Atoll.sample" Displa
 Assert 'portable ZIP' ((Atoll @('--catalog', $two, '--zip', 'sample', $work)) -eq 0)
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+# Windows Server keeps animations off, and Atoll follows it. Turn them on as on a normal PC.
+Add-Type -Namespace Native -Name System -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint value, IntPtr on, uint flags);
+'@
+Assert 'animations turned on' ([Native.System]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 0))
 $window = Start-Process $Atoll '--catalog', $one -PassThru
 foreach ($n in 1..4) {
-    Start-Sleep -Milliseconds 1200
+    Start-Sleep -Milliseconds $(if ($n -eq 1) { 300 } else { 1500 })
     $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
     $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
     [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
     $image.Save((Join-Path (Resolve-Path $Pictures) "live-$n.png"))
 }
+Assert 'the background moves' ((Get-FileHash "$Pictures\live-3.png").Hash -ne (Get-FileHash "$Pictures\live-4.png").Hash)
 $window.Refresh()
 Assert 'the window is open and answers' (-not $window.HasExited -and $window.Responding)
 $cpu = $window.TotalProcessorTime.TotalSeconds

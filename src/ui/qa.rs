@@ -70,6 +70,8 @@ pub fn render(folder: &Path) -> Result<(), String> {
     }
     app.opening = scene::OPENING;
     app.time = 40.0;
+    let latest: Vec<String> = app.catalog.apps.iter().map(|a| a.version.clone()).collect();
+    let latest = [Some(latest[0].as_str()), Some(latest[1].as_str())];
     for english in [false, true] {
         i18n::set_english(english);
         let tag = if english { "en" } else { "it" };
@@ -79,10 +81,10 @@ pub fn render(folder: &Path) -> Result<(), String> {
         app.hover = Some(Hit::Card(0, Do::Install));
         shot(app, folder, &name("hover"), size, 1.0)?;
         app.hover = None;
-        sample(app, [Some("0.8.1"), Some("0.1.1")]);
+        sample(app, [Some("0.8.1"), latest[1]]);
         shot(app, folder, &name("update"), size, 1.5)?;
         shot(app, folder, &name("small"), (MIN_WIDTH, MIN_HEIGHT), 1.0)?;
-        sample(app, [Some("0.8.1.5"), Some("0.1.1")]);
+        sample(app, latest);
         shot(app, folder, &name("current"), size, 1.0)?;
         app.keys = true;
         app.focus = Some(Hit::Card(1, Do::Zip));
@@ -109,7 +111,7 @@ pub fn render(folder: &Path) -> Result<(), String> {
         );
         app.cards.entry("winisland".into()).or_default().error = Some(text.into());
         shot(app, folder, &name("offline"), size, 1.0)?;
-        sample(app, [Some("0.8.1.5"), Some("0.1.1")]);
+        sample(app, latest);
         app.fade.jump(1.0);
         app.panel = true;
         shot(app, folder, &name("settings"), size, 1.0)?;

@@ -30,7 +30,7 @@
     {
       "id": "winreef",
       "name": "WinReef",
-      "version": "0.1.1",
+      "version": "0.3.0",
       "about": {
         "it": "Mostra che cosa sta usando il tuo PC: processi, memoria, dischi e rete, con la possibilità di tornare indietro nel tempo.",
         "en": "Shows what is using your PC: processes, memory, disks and network, with a way to look back in time."
@@ -38,9 +38,9 @@
       "icon": "icons/winreef.png",
       "exe": "WinReef.exe",
       "portable": {
-        "url": "https://github.com/L0ol02/atoll/releases/download/winreef-0.1.1/WinReef-0.1.1-portable.zip",
-        "size": 588702,
-        "sha256": "c32b784e45c3d0b3138735258ad7ac3ce77a46487014fa4b6024e43263115f0d"
+        "url": "https://github.com/L0ol02/atoll/releases/download/winreef-0.3.0/WinReef-0.3.0-portable.zip",
+        "size": 703086,
+        "sha256": "7ce9b8fa4be3f7561c8087915b5c46f674b83aca8a4b9be8116c04460a5ebb42"
       },
       "close": {
         "argument": "--exit"
