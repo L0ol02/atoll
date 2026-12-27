@@ -20,7 +20,7 @@ const MAX_UNPACKED: usize = 1024 * 1024 * 1024;
 pub enum Error {
     /// The archive is damaged or not what the catalogue promised.
     Archive(&'static str),
-    /// The folder exists and was not created by Atoll.
+    /// The folder holds a copy of the app that Atoll did not put there.
     Occupied,
     Io(io::Error),
 }
@@ -146,8 +146,8 @@ fn shift(from: &Path, to: &Path) -> io::Result<()> {
 pub fn install(zip: &[u8], folder: &Path, exe: &str) -> Result<(), Error> {
     let files = contents(zip, exe)?;
     let before = listed(folder);
-    let occupied = fs::read_dir(folder).is_ok_and(|mut f| f.next().is_some());
-    if occupied && before.is_none() {
+    // Files left there by the user are fine, as long as none has the name of one of ours.
+    if before.is_none() && files.iter().any(|f| folder.join(&f.path).exists()) {
         return Err(Error::Occupied);
     }
     let existed = folder.exists();
@@ -349,6 +349,9 @@ mod tests {
         assert_eq!(fs::read_to_string(folder.join("App.exe")).unwrap(), "two");
         assert!(uninstall(&folder).unwrap());
         assert_eq!(tree(&folder), ["notes.txt"]);
+        // What stayed behind does not prevent a new installation.
+        install(&first, &folder, "App.exe").unwrap();
+        assert!(folder.join("notes.txt").exists() && folder.join("App.exe").exists());
     }
     #[test]
     fn a_failed_update_puts_everything_back() {

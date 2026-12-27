@@ -189,7 +189,7 @@ fn title(app: &mut App) {
         icon_button(app, rect(x, 11.0, 30.0, 30.0), kind, hit, color);
         x -= gap;
     }
-    // Keyboard order: the page first, then the window.
+    // They were placed from the right; the keyboard moves from the left.
     app.hits.reverse();
     app.painter.opacity = 1.0;
 }

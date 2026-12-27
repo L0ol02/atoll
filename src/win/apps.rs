@@ -136,8 +136,8 @@ fn explain(error: package::Error) -> String {
             t("Il pacchetto non è valido.", "The package is not valid.")
         ),
         package::Error::Occupied => t(
-            "La cartella dell'app esiste già e non è stata creata da Atoll. Spostala e riprova.",
-            "The app's folder already exists and Atoll did not create it. Move it and try again.",
+            "Nella cartella dell'app c'è già una copia che Atoll non ha installato. Spostala e riprova.",
+            "The app's folder already holds a copy that Atoll did not install. Move it and try again.",
         )
         .into(),
         package::Error::Io(error) => format!(

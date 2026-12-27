@@ -104,8 +104,8 @@ pub fn render(folder: &Path) -> Result<(), String> {
         )
         .into()));
         let text = t(
-            "La cartella dell'app esiste già e non è stata creata da Atoll. Spostala e riprova.",
-            "The app's folder already exists and Atoll did not create it. Move it and try again.",
+            "Nella cartella dell'app c'è già una copia che Atoll non ha installato. Spostala e riprova.",
+            "The app's folder already holds a copy that Atoll did not install. Move it and try again.",
         );
         app.cards.entry("winisland".into()).or_default().error = Some(text.into());
         shot(app, folder, &name("offline"), size, 1.0)?;
