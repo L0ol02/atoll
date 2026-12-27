@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "apps": [
+    {
+      "id": "winisland",
+      "name": "WinIsland",
+      "version": "0.8.1.5",
+      "about": {
+        "it": "Un'isola sempre a portata di mano sul desktop: musica, volume, app preferite, timer e file da tenere da parte.",
+        "en": "An island that is always at hand on the desktop: music, volume, favourite apps, a timer and files to keep aside."
+      },
+      "icon": "icons/winisland.png",
+      "exe": "WinIsland.exe",
+      "portable": {
+        "url": "https://github.com/L0ol02/atoll/releases/download/winisland-0.8.1.5/WinIsland-0.8.1.5-portable.zip",
+        "size": 598688,
+        "sha256": "9dc151a79dd67e06ed244b62643bb7288bd572ec29ad185ccb77dc4eb407926a"
+      },
+      "setup": {
+        "url": "https://github.com/L0ol02/atoll/releases/download/winisland-0.8.1.5/WinIsland-Setup-v0.8.1.5.exe",
+        "size": 2462495,
+        "sha256": "e61eb1a6a9c9a3b1aef8ad5956ae0e4ccd1b907a3f78c34bcfdd38f457af7a18",
+        "key": "{092F542C-8D43-4E49-B6A8-69A03702070D}_is1"
+      },
+      "close": {
+        "window": "WinIsland.Native"
+      },
+      "run": "WinIsland"
+    },
+    {
+      "id": "winreef",
+      "name": "WinReef",
+      "version": "0.1.1",
+      "about": {
+        "it": "Mostra che cosa sta usando il tuo PC: processi, memoria, dischi e rete, con la possibilità di tornare indietro nel tempo.",
+        "en": "Shows what is using your PC: processes, memory, disks and network, with a way to look back in time."
+      },
+      "icon": "icons/winreef.png",
+      "exe": "WinReef.exe",
+      "portable": {
+        "url": "https://github.com/L0ol02/atoll/releases/download/winreef-0.1.1/WinReef-0.1.1-portable.zip",
+        "size": 588702,
+        "sha256": "c32b784e45c3d0b3138735258ad7ac3ce77a46487014fa4b6024e43263115f0d"
+      },
+      "close": {
+        "argument": "--exit"
+      },
+      "run": "WinReef"
+    }
+  ]
+}

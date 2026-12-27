@@ -1,0 +1,37 @@
+name: Windows
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --release --locked
+      - name: Draw every page
+        run: |
+          $p = Start-Process target\release\atoll.exe '--qa-render qa-out' -PassThru -Wait -RedirectStandardError render.txt
+          Get-Content render.txt
+          if ($p.ExitCode -ne 0) { exit 1 }
+          Add-Type -AssemblyName System.Drawing
+          Get-ChildItem qa-out -Filter *.bmp | ForEach-Object {
+            $image = [System.Drawing.Image]::FromFile($_.FullName)
+            $image.Save([IO.Path]::ChangeExtension($_.FullName, '.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+            $image.Dispose()
+            Remove-Item $_.FullName
+          }
+          Copy-Item target\release\atoll.exe qa-out\Atoll.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Atoll
+          path: qa-out

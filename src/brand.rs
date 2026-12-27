@@ -1,0 +1,12 @@
+//! Everything that carries the product's name or address, in one place.
+pub const NAME: &str = "Atoll";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The list of apps. Adding an app to the suite means adding it to this file, not to Atoll.
+pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/L0ol02/atoll/main/catalog.json";
+/// Shown until the online list has been read for the first time.
+pub const BUILT_IN_CATALOG: &[u8] = include_bytes!("../catalog.json");
+/// Icons of the apps known at build time, so they show without a connection.
+pub const BUILT_IN_ICONS: &[(&str, &[u8])] = &[
+    ("winisland", include_bytes!("../icons/winisland.png")),
+    ("winreef", include_bytes!("../icons/winreef.png")),
+];
