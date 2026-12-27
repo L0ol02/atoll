@@ -1,0 +1,81 @@
+<img src="assets/icon.png" width="96" alt="Atoll logo">
+
+# Atoll
+
+One window to install, update and remove the apps of the suite on Windows 10 and 11.
+
+- **Choose** which apps to install, or save any of them as a portable ZIP.
+- **Update** one app or everything at once. An open app is closed first and opened again after.
+- **Remove** an app from Atoll or from Windows' own list of installed apps. Its settings stay.
+- **Know** when something new is out, with an optional check when Windows starts.
+
+Everything is installed for your user only, without administrator rights. The interface is in Italian and English, and follows the colour chosen in WinIsland.
+
+## Start
+
+Download **Atoll.exe** from the [releases](https://github.com/L0ol02/atoll/releases) and open it. The file is not signed, so SmartScreen may ask for confirmation the first time.
+
+Atoll copies itself to `%LOCALAPPDATA%\Programs\Atoll` when it installs its first app, because it is what updates and removes that app later. Saving a portable ZIP leaves nothing else behind.
+
+## How it stays safe
+
+- The catalogue and the packages are read over HTTPS from this repository. Nothing is sent.
+- Each file must have the size and the SHA-256 written in the catalogue. Otherwise it is not used.
+- An update that fails half way puts the previous files back.
+- Atoll removes only files it installed. Yours stay, even in the app's folder.
+- An app that does not close when asked is never forced: Atoll stops and says so.
+
+## Add or update an app
+
+[`catalog.json`](catalog.json) lists the apps. Atoll reads it at every start, so **a new app appears without a new Atoll**.
+
+```
+python scripts/publish.py winreef 0.3.0 path/to/release-files --upload
+```
+
+This uploads the files to a release here and updates the catalogue. Commit `catalog.json` afterwards: from then on every Atoll offers the new version. For a new app, first add its entry:
+
+| Field | Meaning |
+|---|---|
+| `id` | Short permanent name, lowercase letters and digits |
+| `name`, `version`, `about`, `icon` | What the card shows. `icon` is a PNG in [`icons`](icons) |
+| `exe` | Name of the executable inside the ZIP |
+| `portable` | The ZIP: address, size and SHA-256. Atoll installs from it, leaving out `portable.txt` |
+| `setup` | Only for an app with its own Inno Setup installer, with its key in Windows' list |
+| `close` | How to ask the app to quit: `{"argument": "--exit"}` or `{"window": "Class.Name"}` |
+| `run` | Name of its value under the user's `Run` key, removed with the app |
+
+## Command line
+
+| Command | Effect |
+|---|---|
+| `--install <id>`, `--remove <id>`, `--zip <id> <folder>` | One step without a window. The exit code is 0 if it worked |
+| `--uninstall <id>` | Opens Atoll and asks before removing the app |
+| `--check` | Shows a notification if there are updates |
+| `--exit` | Closes the open window |
+| `--catalog <address or path>` | Uses another catalogue, for tests |
+
+## Limits
+
+- The interface is drawn by hand, so screen readers cannot read it yet. Every control can be reached with the keyboard.
+- Portable copies are not updated: Atoll does not know where you put them.
+
+## Build
+
+Stable Rust and the Visual Studio Build Tools with **Desktop development with C++**:
+
+```
+cargo test --locked
+cargo build --release --locked
+```
+
+| Path | Content |
+|---|---|
+| `src/catalog.rs`, `src/package.rs` | The catalogue, versions, and unpacking with rollback. No Windows code, tested everywhere |
+| `src/win/` | Downloads, registry, installation steps and the worker thread |
+| `src/ui/` | The window. `scene.rs` holds the opening animation and the moving sea |
+| `scripts/live-test.ps1` | A whole install, update and removal of a sample app, run on GitHub's Windows machines |
+
+`atoll.exe --qa-render <folder>` draws every page with sample data.
+
+MIT License

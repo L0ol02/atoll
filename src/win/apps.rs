@@ -396,15 +396,20 @@ pub fn remove_self() -> Result<(), String> {
 /// Runs in the temporary copy. Deletes only Atoll's own files, from Atoll's own folder.
 pub fn finish_removal(process: u32) {
     let Ok(own) = own_path() else { return };
+    let files = [own.with_extension("old"), own.clone()];
     let start = Instant::now();
+    // Windows lets go of an executable a moment after its process ends.
     while start.elapsed() < Duration::from_secs(15) {
-        let gone = !running(SELF_EXE).iter().any(|(id, _)| *id == process);
-        if gone && std::fs::remove_file(&own).is_ok() {
-            break;
+        if !running(SELF_EXE).iter().any(|(id, _)| *id == process) {
+            for file in &files {
+                let _ = std::fs::remove_file(file);
+            }
+            if !files.iter().any(|file| file.exists()) {
+                break;
+            }
         }
         std::thread::sleep(Duration::from_millis(150));
     }
-    let _ = std::fs::remove_file(own.with_extension("old"));
     if let Some(folder) = own.parent() {
         let _ = std::fs::remove_dir(folder);
     }

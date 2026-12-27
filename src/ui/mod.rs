@@ -1259,6 +1259,9 @@ unsafe fn create(settings: Settings, base: &str) -> windows::core::Result<Box<Re
     let (width, height) = (settings.width as f32 * dpi, settings.height as f32 * dpi);
     let mut app = App::new(hwnd, settings, base)?;
     (app.square, app.dpi) = (square, dpi);
+    let app = Box::new(RefCell::new(app));
+    // Before the window takes its size, which is also when it loses the standard frame.
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, &*app as *const RefCell<App> as isize);
     let mut info = MONITORINFO {
         cbSize: std::mem::size_of::<MONITORINFO>() as u32,
         ..Default::default()
@@ -1268,18 +1271,9 @@ unsafe fn create(settings: Settings, base: &str) -> windows::core::Result<Box<Re
     let (across, along) = (area.right - area.left, area.bottom - area.top);
     let (w, h) = ((width as i32).min(across), (height as i32).min(along));
     let (x, y) = (area.left + (across - w) / 2, area.top + (along - h) / 2);
-    let _ = SetWindowPos(
-        hwnd,
-        None,
-        x,
-        y,
-        w,
-        h,
-        SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-    );
-    app.fit();
-    let app = Box::new(RefCell::new(app));
-    SetWindowLongPtrW(hwnd, GWLP_USERDATA, &*app as *const RefCell<App> as isize);
+    let flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
+    let _ = SetWindowPos(hwnd, None, x, y, w, h, flags);
+    app.borrow_mut().fit();
     Ok(app)
 }
 /// Hands a request to the copy that is already open.
