@@ -33,22 +33,6 @@ jobs:
       - name: Install, update and remove a sample app
         shell: powershell
         run: scripts\live-test.ps1 -Atoll target\release\atoll.exe
-      - name: Pictures in the log
-        if: always()
-        shell: powershell
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
-          $p = New-Object System.Drawing.Imaging.EncoderParameters 1
-          $p.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 90L
-          Get-ChildItem qa-out -Filter *.png | ForEach-Object {
-            $image = [System.Drawing.Image]::FromFile($_.FullName)
-            $m = New-Object IO.MemoryStream
-            $image.Save($m, $codec, $p)
-            $t = [Convert]::ToBase64String($m.ToArray())
-            Write-Output "PIC $($_.BaseName) BEGIN"
-            for ($i = 0; $i -lt $t.Length; $i += 4000) { Write-Output "PIC $($t.Substring($i, [Math]::Min(4000, $t.Length - $i)))" }
-          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
