@@ -41,13 +41,17 @@ def upload(tag, title, files):
         return json.loads(result.stdout)
 
     # A draft until every file is there, so nobody sees half a release.
+    notes = ("Files that Atoll downloads by itself. **To install the app, get "
+             f"[Atoll.exe](https://github.com/{REPOSITORY}/releases/latest/download/Atoll.exe).**")
     release = api(f"repos/{REPOSITORY}/releases", "-f", f"tag_name={tag}", "-f", f"name={title}",
-                  "-F", "draft=true")
+                  "-f", f"body={notes}", "-F", "draft=true")
     for file in files:
         address = release["upload_url"].split("{")[0] + "?name=" + urllib.parse.quote(file.name)
         api("-X", "POST", address, "-H", "Content-Type: application/octet-stream", "--input", str(file))
         print("uploaded", file.name)
-    api("-X", "PATCH", f"repos/{REPOSITORY}/releases/{release['id']}", "-F", "draft=false")
+    api("-X", "PATCH", f"repos/{REPOSITORY}/releases/{release['id']}", "-F", "draft=false",
+        # "Latest" is what people see first on the repository's page: always Atoll.
+        "-f", "make_latest=false")
 
 
 def main():
@@ -57,6 +61,8 @@ def main():
     parser.add_argument("folder", type=pathlib.Path)
     parser.add_argument("--upload", action="store_true")
     options = parser.parse_args()
+    if options.id == "atoll" and options.upload:
+        raise SystemExit("Atoll is published by GitHub when its tag is pushed: see README.md")
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
     tag = f"{options.id}-{options.version}"
     if options.id == "atoll":

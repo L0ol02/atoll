@@ -13,7 +13,7 @@ Everything is installed for your user only, without administrator rights. The in
 
 ## Start
 
-Download **Atoll.exe** from the [releases](https://github.com/L0ol02/atoll/releases) and open it. The file is not signed, so SmartScreen may ask for confirmation the first time.
+Download **[Atoll.exe](https://github.com/L0ol02/atoll/releases/latest/download/Atoll.exe)** and open it. It is the only download you need: Atoll gets the apps by itself. The file is not signed, so SmartScreen may ask for confirmation the first time.
 
 Atoll copies itself to `%LOCALAPPDATA%\Programs\Atoll` when it installs its first app, because it is what updates and removes that app later. Saving a portable ZIP leaves nothing else behind.
 
@@ -44,6 +44,10 @@ This uploads the files to a release here and updates the catalogue. Commit `cata
 | `setup` | Only for an app with its own Inno Setup installer, with its key in Windows' list |
 | `close` | How to ask the app to quit: `{"argument": "--exit"}` or `{"window": "Class.Name"}` |
 | `run` | Name of its value under the user's `Run` key, removed with the app |
+
+## Publish a new Atoll
+
+Raise `version` in `Cargo.toml` and push the tag `atoll-<version>`. GitHub builds and tests it, then publishes `Atoll.exe`. To offer it to the copies already installed, download that file and run `python scripts/publish.py atoll <version> path/to/folder`, then commit `catalog.json`.
 
 ## Command line
 

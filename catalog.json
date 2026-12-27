@@ -4,7 +4,7 @@
     {
       "id": "winisland",
       "name": "WinIsland",
-      "version": "0.8.1.5",
+      "version": "2.0.0-beta.8",
       "about": {
         "it": "Un'isola sempre a portata di mano sul desktop: musica, volume, app preferite, timer e file da tenere da parte.",
         "en": "An island that is always at hand on the desktop: music, volume, favourite apps, a timer and files to keep aside."
@@ -12,14 +12,14 @@
       "icon": "icons/winisland.png",
       "exe": "WinIsland.exe",
       "portable": {
-        "url": "https://github.com/L0ol02/atoll/releases/download/winisland-0.8.1.5/WinIsland-0.8.1.5-portable.zip",
-        "size": 598688,
-        "sha256": "9dc151a79dd67e06ed244b62643bb7288bd572ec29ad185ccb77dc4eb407926a"
+        "url": "https://github.com/L0ol02/atoll/releases/download/winisland-2.0.0-beta.8/WinIsland-2.0.0-beta.8-portable.zip",
+        "size": 1139092,
+        "sha256": "beb1c463a6ce8dd9e221312fad4a9ff3678cd200a3ef30c3afdccce81b21e664"
       },
       "setup": {
-        "url": "https://github.com/L0ol02/atoll/releases/download/winisland-0.8.1.5/WinIsland-Setup-v0.8.1.5.exe",
-        "size": 2462495,
-        "sha256": "e61eb1a6a9c9a3b1aef8ad5956ae0e4ccd1b907a3f78c34bcfdd38f457af7a18",
+        "url": "https://github.com/L0ol02/atoll/releases/download/winisland-2.0.0-beta.8/WinIsland-Setup-v2.0.0-beta.8.exe",
+        "size": 2851876,
+        "sha256": "216b6e8a26bde4d7d4738044d53361c2368d34bdf3114d89c3262338fe669b05",
         "key": "{092F542C-8D43-4E49-B6A8-69A03702070D}_is1"
       },
       "close": {
