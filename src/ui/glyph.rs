@@ -50,7 +50,7 @@ pub fn glyph(p: &Painter, kind: Glyph, center: (f32, f32), size: f32, color: u32
         }
         Glyph::Refresh => {
             p.curve(
-                &sweep(center, 7.2 * s, 7.2 * s, -0.25 * PI, 1.45 * PI),
+                &sweep(center, 7.2 * s, 7.2 * s, 0.0, 1.75 * PI),
                 false,
                 color,
                 pen,

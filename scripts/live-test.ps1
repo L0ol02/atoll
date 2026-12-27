@@ -14,8 +14,10 @@ function Assert($what, $ok) {
 function Atoll([string[]]$arguments) {
     $quoted = $arguments | ForEach-Object { "`"$_`"" }
     $p = Start-Process $Atoll $quoted -PassThru -RedirectStandardError "$work\error.txt"
+    $null = $p.Handle # without it Windows PowerShell loses the exit code
     if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Timeout: $arguments" }
     Get-Content "$work\error.txt" | Write-Host
+    Write-Host "    $arguments -> $($p.ExitCode)"
     $p.ExitCode
 }
 # The sample waits until a second launch with --exit asks it to close.
