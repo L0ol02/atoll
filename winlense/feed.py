@@ -187,7 +187,7 @@ def list_rules(entry):
                 branch = re.match(r"(\d+)\.\*$", end)
                 start = str(int(branch[1]) + 1) if branch else end
         return rules
-    rules = set()
+    rules, upto = set(), []
     for v in listed:
         if v.get("status") != "affected":
             continue
@@ -202,7 +202,11 @@ def list_rules(entry):
             else:
                 until = inline[3]
         end = below or until
-        if start.lower() in NOTHING or start == end:
+        if end and start == end and number.match(end):
+            # The last bad version, or the first good one, written twice.
+            upto.append((order(end), end, bool(below), v.get("versionType") == "semver"))
+            continue
+        if start.lower() in NOTHING:
             start = ""
         if start and not number.match(start) or end and not number.match(end):
             continue
@@ -210,6 +214,16 @@ def list_rules(entry):
             rules.add(f"+~[{clean(start)},{clean(end)}{')' if below else ']'}")
         elif start:
             rules.add(f"+~={clean(start)}")
+    # With several of them each one speaks for its own branch: 22.23.3, 24.22.0 and 26.12.0.
+    before = None
+    for parts, end, below, semver in sorted(upto):
+        if before:
+            same = next((i for i, (a, b) in enumerate(zip(before, parts)) if a != b), 0)
+            start = ".".join(map(str, parts[: same + 1]))
+        else:
+            start = str(parts[0]) if semver and not below else ""
+        rules.add(f"+~[{clean(start)},{clean(end)}{')' if below else ']'}")
+        before = parts
     return rules
 
 

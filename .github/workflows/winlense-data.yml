@@ -32,6 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -48,3 +49,6 @@ jobs:
           gh release upload winlense-data out/winlense.json --clobber
           # Whoever is downloading the previous one can finish.
           gh release view winlense-data --json assets --jq '.assets[].name | select(endswith(".gz"))' | sort -r | tail -n +3 | xargs -r -n1 gh release delete-asset winlense-data --yes
+      # GitHub stops the schedules of a repository without commits for 60 days; this starts the count again.
+      - name: Stay scheduled
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/winlense-data.yml/enable"
