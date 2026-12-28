@@ -19,7 +19,7 @@ jobs:
           $n = 0
           function Show($label) {
             Start-Sleep 5
-            $h = [N.U]::FindWindow('Atoll.Main', $null); $p = [uint32]0; $null = [N.U]::GetWindowThreadProcessId($h, [ref]$p)
+            $h = [N.U]::FindWindow('Atoll.Main', [NullString]::Value); $p = [uint32]0; $null = [N.U]::GetWindowThreadProcessId($h, [ref]$p)
             $path = (Get-Process -Id $p).Path
             Write-Output "== $label : $path $((Get-Item $path).VersionInfo.FileVersion)"
             $a = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -31,7 +31,7 @@ jobs:
             for ($k = 0; $k -lt $t.Length; $k += 4000) { Write-Output "PIC $($t.Substring($k, [Math]::Min(4000, $t.Length - $k)))" }
           }
           function Click($x, $y) {
-            $h = [N.U]::FindWindow('Atoll.Main', $null); $null = [N.U]::SetForegroundWindow($h)
+            $h = [N.U]::FindWindow('Atoll.Main', [NullString]::Value); $null = [N.U]::SetForegroundWindow($h)
             $q = New-Object System.Drawing.Point $x, $y; $null = [N.U]::ClientToScreen($h, [ref]$q)
             [System.Windows.Forms.Cursor]::Position = $q; Start-Sleep -Milliseconds 400
             [N.U]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 80; [N.U]::mouse_event(4, 0, 0, 0, 0)
