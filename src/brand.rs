@@ -10,4 +10,5 @@ pub const BUILT_IN_ICONS: &[(&str, &[u8])] = &[
     ("winisland", include_bytes!("../icons/winisland.png")),
     ("winreef", include_bytes!("../icons/winreef.png")),
     ("winboard", include_bytes!("../icons/winboard.png")),
+    ("winlense", include_bytes!("../icons/winlense.png")),
 ];
