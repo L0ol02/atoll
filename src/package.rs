@@ -40,6 +40,22 @@ fn number(data: &[u8], at: usize, bytes: usize) -> Result<usize, Error> {
         .ok_or(Error::Archive("truncated"))?;
     Ok(part.iter().rev().fold(0, |n, b| n << 8 | *b as usize))
 }
+/// The version written in the resources of a Windows executable, as `1.2.3.0`.
+pub fn exe_version(exe: &[u8]) -> Option<String> {
+    // VS_FIXEDFILEINFO: signature, structure version, then the file version in two halves.
+    let at = exe
+        .windows(8)
+        .position(|w| w == b"\xBD\x04\xEF\xFE\0\0\x01\0")?
+        + 8;
+    let part = |n: usize| number(exe, at + n, 2).ok();
+    Some(format!(
+        "{}.{}.{}.{}",
+        part(2)?,
+        part(0)?,
+        part(6)?,
+        part(4)?
+    ))
+}
 /// Relative path with `/`, or nothing if it could leave the folder.
 fn safe(path: &str) -> Option<String> {
     let path = path.replace('\\', "/");
@@ -238,6 +254,14 @@ pub fn uninstall(folder: &Path) -> Result<bool, Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_executable_tells_its_version() {
+        let mut exe = b"MZ....\xBD\x04\xEF\xFE\0\0\x01\0".to_vec();
+        assert_eq!(exe_version(&exe), None);
+        exe.extend([2, 0, 0, 0, 5, 0, 1, 0]);
+        assert_eq!(exe_version(&exe).as_deref(), Some("0.2.1.5"));
+        assert_eq!(exe_version(b"MZ"), None);
+    }
     /// Minimal ZIP writer, with both storage methods.
     fn zip(files: &[(&str, &str)]) -> Vec<u8> {
         let (mut out, mut directory) = (Vec::new(), Vec::new());

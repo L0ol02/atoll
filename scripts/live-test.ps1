@@ -91,7 +91,8 @@ Add-Type -Namespace Native -Name System -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint value, IntPtr on, uint flags);
 '@
 Assert 'animations turned on' ([Native.System]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 0))
-$window = Start-Process $Atoll '--catalog', $one -PassThru
+# Started from the installed copy, because a download hands over to it.
+$window = Start-Process "$programs\Atoll\Atoll.exe" '--catalog', $one -PassThru
 foreach ($n in 1..4) {
     Start-Sleep -Milliseconds $(if ($n -eq 1) { 300 } else { 1500 })
     $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -112,6 +113,48 @@ Assert '--exit closes it' ($window.WaitForExit(5000))
 Assert 'remove while open' ((Atoll @('--catalog', $two, '--remove', 'sample')) -eq 0)
 Assert 'only the user''s file stays' (((Get-ChildItem $home1 -Recurse -File -Force).Name -join ',') -eq 'notes.txt')
 Assert 'nothing left in Windows' (-not (Test-Path "$keys\Atoll.sample") -and -not (Test-Path $link) -and -not (Get-ItemProperty $run).PSObject.Properties['Sample'])
+
+# An old download updates Atoll with a real click, and must not ask again when it is reopened.
+Add-Type -Namespace Native -Name Pointer -ReferencedAssemblies System.Drawing -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string name, string title);
+[DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref System.Drawing.Point point);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, IntPtr extra);
+'@
+$own = "$programs\Atoll\Atoll.exe"
+function Close-Atoll { Start-Process $own '--exit' -Wait; Start-Sleep 2 }
+function Opened { Start-Sleep 4; (Get-Process Atoll* | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1).Path }
+$mine = (Get-FileHash $Atoll).Hash
+$place = "$work\somewhere else"
+New-Item -ItemType Directory -Force $place | Out-Null
+$number = (Get-Item $Atoll).VersionInfo.ProductVersion
+Copy-Item $Atoll "$work\Atoll-new.exe"
+$app = Get-Content $one -Raw | ConvertFrom-Json
+$app | Add-Member atoll @{ version = $number; package = @{ url = 'Atoll-new.exe'; size = (Get-Item $Atoll).Length; sha256 = $mine.ToLower() } }
+$offer = "$work\offer.json"
+$app | ConvertTo-Json -Depth 6 | Set-Content $offer
+foreach ($old in '0.1.0', '0.2.0') {
+    $file = "$place\Atoll $old.exe"
+    Invoke-WebRequest "https://github.com/L0ol02/atoll/releases/download/atoll-$old/Atoll.exe" -OutFile $file -UseBasicParsing
+    Start-Process $file '--catalog', $offer -WorkingDirectory $env:WINDIR
+    Assert "$old is open" ((Opened) -eq $file)
+    $window = [Native.Pointer]::FindWindow('Atoll.Main', [NullString]::Value)
+    $null = [Native.Pointer]::SetForegroundWindow($window)
+    $point = New-Object System.Drawing.Point 90, 175
+    $null = [Native.Pointer]::ClientToScreen($window, [ref]$point)
+    [System.Windows.Forms.Cursor]::Position = $point
+    Start-Sleep -Milliseconds 400
+    [Native.Pointer]::mouse_event(2, 0, 0, 0, 0)
+    Start-Sleep -Milliseconds 80
+    [Native.Pointer]::mouse_event(4, 0, 0, 0, 0)
+    Start-Sleep 3
+    Assert "Update Atoll in $old opens the new one" ((Opened) -eq $own -and (Get-FileHash $own).Hash -eq $mine)
+    Close-Atoll
+    Assert "the $old file is renewed" ((Get-FileHash $file).Hash -eq $mine)
+    Start-Process $file
+    Assert 'and opens the installed copy' ((Opened) -eq $own)
+    Close-Atoll
+}
 
 # The catalogue that everybody downloads, then this branch's own with its real packages.
 foreach ($id in 'winisland', 'winreef') { Assert "public $id" ((Atoll @('--zip', $id, $work)) -eq 0) }

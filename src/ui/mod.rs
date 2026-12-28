@@ -1356,6 +1356,8 @@ pub fn exit() {
     }
 }
 pub fn run(base: String, remove: Option<&str>, updated: bool) -> windows::core::Result<()> {
+    // Asked first, because that copy is about to close.
+    let from = updated.then(apps::started_by).flatten();
     unsafe {
         let mutex = crate::win::Handle(CreateMutexW(None, false, w!("Local\\Atoll.Singleton"))?);
         // After an update the previous copy is still closing.
@@ -1368,6 +1370,9 @@ pub fn run(base: String, remove: Option<&str>, updated: bool) -> windows::core::
         }
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         apps::sweep();
+        if updated {
+            std::thread::spawn(move || apps::renew_downloads(from));
+        }
         let settings = Settings::load();
         apply_language(&settings);
         let maximized = settings.maximized;

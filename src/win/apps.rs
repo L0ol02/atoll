@@ -23,7 +23,7 @@ use windows::{
             },
         },
         UI::{
-            Shell::{FOLDERID_LocalAppData, FOLDERID_Programs, ShellExecuteW},
+            Shell::{FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Programs, ShellExecuteW},
             WindowsAndMessaging::{FindWindowExW, PostMessageW, SW_SHOWNORMAL, WM_CLOSE},
         },
     },
@@ -358,6 +358,92 @@ pub fn place_self(data: &[u8], version: &str) -> Result<PathBuf, String> {
     )?;
     shortcut(&link(brand::NAME)?, &own)?;
     Ok(own)
+}
+/// A downloaded `Atoll.exe` opens the installed copy, bringing it up to date first if needed.
+/// Otherwise the old download would go on asking for an update that has already been made.
+pub fn hand_over(arguments: &[String]) -> bool {
+    let (Ok(current), Ok(own), Some(version)) =
+        (std::env::current_exe(), own_path(), own_version())
+    else {
+        return false;
+    };
+    if is_own(&current, &own) {
+        return false;
+    }
+    let mut command = Command::new(own);
+    command.args(arguments);
+    if newer(brand::VERSION, &version) {
+        crate::ui::exit();
+        if keep_self().is_err() {
+            return false;
+        }
+        command.arg("--updated");
+    }
+    command.spawn().is_ok()
+}
+/// The program that started this one, while it is still open.
+pub fn started_by() -> Option<PathBuf> {
+    unsafe {
+        let list = Handle(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?);
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut more = Process32FirstW(list.0, &mut entry).is_ok();
+        while more {
+            if entry.th32ProcessID == std::process::id() {
+                return path_of(entry.th32ParentProcessID);
+            }
+            more = Process32NextW(list.0, &mut entry).is_ok();
+        }
+    }
+    None
+}
+/// After an update, replaces the older `Atoll.exe` it was asked from: versions before 0.2.1 do not
+/// hand over by themselves. `from` may be unknown if that copy closed too soon, so this also looks
+/// in the folder Atoll was started in and in Downloads, nowhere else.
+pub fn renew_downloads(from: Option<PathBuf>) {
+    let Some(data) = std::env::current_exe()
+        .ok()
+        .and_then(|p| std::fs::read(p).ok())
+    else {
+        return;
+    };
+    let folders = [
+        std::env::current_dir().ok(),
+        folder(&FOLDERID_Downloads).ok(),
+    ];
+    let named = folders
+        .into_iter()
+        .flatten()
+        .filter_map(|folder| std::fs::read_dir(folder).ok())
+        .flatten()
+        .flatten()
+        .filter(|file| {
+            let name = file.file_name().to_string_lossy().to_lowercase();
+            name.starts_with("atoll") && name.ends_with(".exe")
+        })
+        .map(|file| file.path());
+    for path in from.into_iter().chain(named) {
+        let small = path
+            .metadata()
+            .is_ok_and(|m| m.is_file() && m.len() < 16 << 20);
+        if small && std::fs::read(&path).is_ok_and(|old| older_atoll(&old)) {
+            // The copy that asked may still be closing.
+            for _ in 0..40 {
+                if settings::write(&path, &data).is_ok() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            let _ = std::fs::remove_file(path.with_extension("tmp"));
+        }
+    }
+}
+fn older_atoll(exe: &[u8]) -> bool {
+    let address = brand::CATALOG_URL.as_bytes();
+    exe.windows(address.len()).any(|w| w == address)
+        && package::exe_version(exe).is_some_and(|v| newer(brand::VERSION, &v))
 }
 /// After an update the previous copy is still there, because it was running.
 pub fn sweep() {

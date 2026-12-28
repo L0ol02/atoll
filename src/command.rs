@@ -45,6 +45,8 @@ pub fn run(arguments: &[String]) -> i32 {
     } else if let (Some(id), Some(folder)) = (after("--zip", 1), after("--zip", 2)) {
         let job = |app| Job::Zip(app, PathBuf::from(&folder));
         quietly(base, job, &id, version)
+    } else if apps::hand_over(arguments) {
+        Ok(())
     } else {
         ui::run(base, after("--uninstall", 1).as_deref(), has("--updated")).map_err(|e| e.message())
     };
