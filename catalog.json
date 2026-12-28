@@ -25,7 +25,22 @@
       "close": {
         "window": "WinIsland.Native"
       },
-      "run": "WinIsland"
+      "run": "WinIsland",
+      "older": [
+        {
+          "version": "2.0.0",
+          "portable": {
+            "url": "packages/winisland/WinIsland-2.0.0-portable.zip",
+            "size": 1139153,
+            "sha256": "7ea333761a224ba4f63292e2a3e1ad34153fe934847898262b4119b61b962e02"
+          },
+          "setup": {
+            "url": "packages/winisland/WinIsland-Setup-v2.0.0.exe",
+            "size": 2851818,
+            "sha256": "1f97116414c7f5393f788d9de9ce1a7b483fc8f87f68b6354c9c324a121defbb"
+          }
+        }
+      ]
     },
     {
       "id": "winreef",
@@ -46,6 +61,25 @@
         "argument": "--exit"
       },
       "run": "WinReef"
+    },
+    {
+      "id": "winboard",
+      "name": "WinBoard",
+      "version": "0.3.0",
+      "about": {
+        "it": "Una lavagna per diagrammi e idee, da solo o dal vivo con un amico: forme, grafici, note e disegno a mano.",
+        "en": "A board for diagrams and ideas, alone or live with a friend: shapes, charts, notes and drawing by hand."
+      },
+      "icon": "icons/winboard.png",
+      "exe": "WinBoard.exe",
+      "close": {
+        "argument": "--exit"
+      },
+      "portable": {
+        "url": "packages/winboard/WinBoard-0.3.0-portable.zip",
+        "size": 3145966,
+        "sha256": "f0a722982e0b744b4f155de87c5f2d443ed18ec6dcbe3bcd45f0356bd4c50018"
+      }
     }
   ]
 }

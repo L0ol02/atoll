@@ -5,6 +5,7 @@
 The folder holds the app's `*-portable.zip` and its `*Setup*.exe` if it has one, or `Atoll.exe`.
 The app's files are copied to `packages/<id>`, where every Atoll downloads them from. Commit and
 push them with catalog.json: that is the moment every installed Atoll offers the new version.
+The version it replaces stays in the app's list; delete it from "older" to stop offering it.
 """
 import argparse
 import hashlib
@@ -52,7 +53,17 @@ def main():
         app = next((a for a in catalog["apps"] if a["id"] == options.id), None)
         if app is None:
             raise SystemExit(f"{options.id} is not in catalog.json: add its entry first")
-        name, app["version"] = app["name"], options.version
+        name = app["name"]
+        if app["version"] != options.version and "portable" in app:
+            # The version offered until now stays available in the list on its card.
+            before = {"version": app["version"], "portable": app["portable"]}
+            if "setup" in app:
+                before["setup"] = {k: v for k, v in app["setup"].items() if k != "key"}
+            app["older"] = [before] + app.get("older", [])
+        older = [o for o in app.pop("older", []) if o["version"] != options.version]
+        if older:
+            app["older"] = older
+        app["version"] = options.version
         app["portable"] = keep(find(options.folder, "*-portable.zip"), app["id"])
         if "setup" in app:
             setup = keep(find(options.folder, "*Setup*.exe"), app["id"])

@@ -120,6 +120,6 @@ $version = (Get-Content $ours -Raw -Encoding UTF8 | ConvertFrom-Json).apps[0].ve
 Assert 'install the public WinIsland' ((Atoll @('--install', 'winisland')) -eq 0)
 Assert "WinIsland $version over it" ((Atoll @('--catalog', $ours, '--install', 'winisland')) -eq 0)
 Assert 'its version' ((Get-ItemPropertyValue "$keys\{092F542C-8D43-4E49-B6A8-69A03702070D}_is1" DisplayVersion) -eq $version)
-Assert 'install WinReef' ((Atoll @('--catalog', $ours, '--install', 'winreef')) -eq 0)
-foreach ($id in 'winisland', 'winreef') { Assert "remove $id" ((Atoll @('--catalog', $ours, '--remove', $id)) -eq 0) }
+foreach ($id in 'winreef', 'winboard') { Assert "install $id" ((Atoll @('--catalog', $ours, '--install', $id)) -eq 0) }
+foreach ($id in 'winisland', 'winreef', 'winboard') { Assert "remove $id" ((Atoll @('--catalog', $ours, '--remove', $id)) -eq 0) }
 Write-Host 'LIVE TEST PASSED'
