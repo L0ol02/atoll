@@ -10,7 +10,9 @@ use windows::{
     core::{Interface, GUID, HSTRING, PCWSTR},
     Win32::{
         Foundation::{CloseHandle, HANDLE},
-        System::Com::{CoCreateInstance, CoTaskMemFree, IPersistFile, CLSCTX_INPROC_SERVER},
+        System::Com::{
+            CoCreateInstance, CoTaskMemFree, IPersistFile, CLSCTX_INPROC_SERVER, STGM_READ,
+        },
         UI::Shell::{IShellLinkW, SHGetKnownFolderPath, ShellLink, KF_FLAG_CREATE},
     },
 };
@@ -56,5 +58,18 @@ pub fn shortcut(link: &std::path::Path, target: &std::path::Path) -> Result<(), 
                 .Save(&HSTRING::from(link), true)
         };
         make().map_err(|e| e.message())
+    }
+}
+/// The file a shortcut opens.
+pub fn target_of(link: &std::path::Path) -> Option<PathBuf> {
+    unsafe {
+        let shell: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file = shell.cast::<IPersistFile>().ok()?;
+        file.Load(&HSTRING::from(link), STGM_READ).ok()?;
+        let mut path = [0u16; 1024];
+        shell.GetPath(&mut path, std::ptr::null_mut(), 0).ok()?;
+        Some(text(&path))
+            .filter(|p| !p.is_empty())
+            .map(PathBuf::from)
     }
 }

@@ -136,7 +136,18 @@ $app | ConvertTo-Json -Depth 6 | Set-Content $offer
 foreach ($old in '0.1.0', '0.2.0') {
     $file = "$place\Atoll $old.exe"
     Invoke-WebRequest "https://github.com/L0ol02/atoll/releases/download/atoll-$old/Atoll.exe" -OutFile $file -UseBasicParsing
-    Start-Process $file '--catalog', $offer -WorkingDirectory $env:WINDIR
+    if ($old -eq '0.1.0') {
+        # Opened with a double click: Windows starts it in its own folder.
+        Start-Process $file '--catalog', $offer -WorkingDirectory $place
+    } else {
+        # Pinned to Start: only the shortcut tells where it is.
+        $pins = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\StartMenu"
+        New-Item -ItemType Directory -Force $pins | Out-Null
+        $pin = (New-Object -ComObject WScript.Shell).CreateShortcut("$pins\Atoll.lnk")
+        $pin.TargetPath = $file
+        $pin.Save()
+        Start-Process $file '--catalog', $offer -WorkingDirectory $env:WINDIR
+    }
     Assert "$old is open" ((Opened) -eq $file)
     $window = [Native.Pointer]::FindWindow('Atoll.Main', [NullString]::Value)
     $null = [Native.Pointer]::SetForegroundWindow($window)

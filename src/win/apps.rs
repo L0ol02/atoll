@@ -1,5 +1,5 @@
 //! What is installed, and the steps that change it.
-use super::{folder, registry, settings, shortcut, text, wide, Handle};
+use super::{folder, registry, settings, shortcut, target_of, text, wide, Handle};
 use crate::{
     brand,
     catalog::{newer, App, Close},
@@ -23,7 +23,10 @@ use windows::{
             },
         },
         UI::{
-            Shell::{FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Programs, ShellExecuteW},
+            Shell::{
+                FOLDERID_Desktop, FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_Programs,
+                FOLDERID_RoamingAppData, ShellExecuteW,
+            },
             WindowsAndMessaging::{FindWindowExW, PostMessageW, SW_SHOWNORMAL, WM_CLOSE},
         },
     },
@@ -381,50 +384,34 @@ pub fn hand_over(arguments: &[String]) -> bool {
     }
     command.spawn().is_ok()
 }
-/// The program that started this one, while it is still open.
-pub fn started_by() -> Option<PathBuf> {
-    unsafe {
-        let list = Handle(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?);
-        let mut entry = PROCESSENTRY32W {
-            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
-            ..Default::default()
-        };
-        let mut more = Process32FirstW(list.0, &mut entry).is_ok();
-        while more {
-            if entry.th32ProcessID == std::process::id() {
-                return path_of(entry.th32ParentProcessID);
-            }
-            more = Process32NextW(list.0, &mut entry).is_ok();
-        }
-    }
-    None
-}
 /// After an update, replaces the older `Atoll.exe` it was asked from: versions before 0.2.1 do not
-/// hand over by themselves. `from` may be unknown if that copy closed too soon, so this also looks
-/// in the folder Atoll was started in and in Downloads, nowhere else.
-pub fn renew_downloads(from: Option<PathBuf>) {
+/// hand over by themselves. That copy has already closed and left no trace of its place, so this
+/// looks where Atoll was started, in Downloads, on the desktop, and behind Atoll's own shortcuts.
+pub fn renew_downloads() {
     let Some(data) = std::env::current_exe()
         .ok()
         .and_then(|p| std::fs::read(p).ok())
     else {
         return;
     };
+    let known = |id| folder(id).ok();
+    let desktop = known(&FOLDERID_Desktop);
     let folders = [
         std::env::current_dir().ok(),
-        folder(&FOLDERID_Downloads).ok(),
+        known(&FOLDERID_Downloads),
+        desktop.clone(),
     ];
-    let named = folders
-        .into_iter()
-        .flatten()
-        .filter_map(|folder| std::fs::read_dir(folder).ok())
-        .flatten()
-        .flatten()
-        .filter(|file| {
-            let name = file.file_name().to_string_lossy().to_lowercase();
-            name.starts_with("atoll") && name.ends_with(".exe")
-        })
-        .map(|file| file.path());
-    for path in from.into_iter().chain(named) {
+    let pinned = known(&FOLDERID_RoamingAppData)
+        .map(|roaming| roaming.join("Microsoft\\Internet Explorer\\Quick Launch\\User Pinned"));
+    let links = [
+        desktop,
+        known(&FOLDERID_Programs),
+        pinned.as_ref().map(|p| p.join("StartMenu")),
+        pinned.map(|p| p.join("TaskBar")),
+    ];
+    let mut files = named(&folders, ".exe");
+    files.extend(named(&links, ".lnk").iter().filter_map(|l| target_of(l)));
+    for path in files {
         let small = path
             .metadata()
             .is_ok_and(|m| m.is_file() && m.len() < 16 << 20);
@@ -439,6 +426,21 @@ pub fn renew_downloads(from: Option<PathBuf>) {
             let _ = std::fs::remove_file(path.with_extension("tmp"));
         }
     }
+}
+/// Files called `Atoll…` with this ending, directly in these folders.
+fn named(folders: &[Option<PathBuf>], ending: &str) -> Vec<PathBuf> {
+    folders
+        .iter()
+        .flatten()
+        .filter_map(|folder| std::fs::read_dir(folder).ok())
+        .flatten()
+        .flatten()
+        .filter(|file| {
+            let name = file.file_name().to_string_lossy().to_lowercase();
+            name.starts_with("atoll") && name.ends_with(ending)
+        })
+        .map(|file| file.path())
+        .collect()
 }
 fn older_atoll(exe: &[u8]) -> bool {
     let address = brand::CATALOG_URL.as_bytes();
