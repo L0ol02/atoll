@@ -46,6 +46,17 @@ pub struct App {
     /// Value the app writes under the user's `Run` key to start with Windows.
     #[serde(default)]
     pub run: Option<String>,
+    /// Versions that can still be chosen, newest first.
+    #[serde(default)]
+    pub older: Vec<Older>,
+}
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Older {
+    pub version: String,
+    pub portable: Package,
+    /// Present exactly when the app has a `setup`.
+    #[serde(default)]
+    pub setup: Option<Package>,
 }
 /// An app with its own Inno Setup installer.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -100,6 +111,33 @@ impl App {
     pub fn installer(&self) -> &Package {
         self.setup.as_ref().map_or(&self.portable, |s| &s.package)
     }
+    /// Every version offered, the latest first.
+    pub fn versions(&self) -> Vec<&str> {
+        let older = self.older.iter().map(|o| o.version.as_str());
+        std::iter::once(self.version.as_str())
+            .chain(older)
+            .collect()
+    }
+    /// The app as it was in one of its versions; the latest if that one is not offered.
+    pub fn at(&self, version: &str) -> Self {
+        let mut app = self.clone();
+        if let Some(old) = self.older.iter().find(|o| o.version == version) {
+            app.version = old.version.clone();
+            app.portable = old.portable.clone();
+            if let (Some(setup), Some(package)) = (&mut app.setup, &old.setup) {
+                setup.package = package.clone();
+            }
+        }
+        app
+    }
+    /// What to offer when nothing else is picked: the latest, unless the installed version is an
+    /// older one that was chosen on purpose.
+    pub fn offer(&self, installed: Option<&str>, kept: Option<&str>) -> Self {
+        match (installed, kept) {
+            (Some(now), Some(kept)) if now == kept => self.at(kept),
+            _ => self.clone(),
+        }
+    }
     fn check(&self) -> Result<(), String> {
         let id = &self.id;
         let bad = |what: &str| Err(format!("{id}: {what}"));
@@ -128,6 +166,16 @@ impl App {
             if setup.key.is_empty() || setup.key.contains('\\') {
                 return bad("setup key");
             }
+        }
+        for old in &self.older {
+            if Version::parse(&old.version).is_none()
+                || old.setup.is_some() != self.setup.is_some()
+                || old.portable.file_name().is_none()
+            {
+                return bad("older");
+            }
+            old.portable.check()?;
+            old.setup.iter().try_for_each(Package::check)?;
         }
         Ok(())
     }
@@ -261,6 +309,28 @@ mod tests {
         for (id, _) in crate::brand::BUILT_IN_ICONS {
             assert!(catalog.app(id).is_some(), "{id}");
         }
+    }
+    #[test]
+    fn an_older_version_is_offered_only_when_chosen() {
+        let catalog = Catalog::parse(crate::brand::BUILT_IN_CATALOG).unwrap();
+        let app = catalog.app("winisland").unwrap();
+        let old = app.versions()[1];
+        let before = app.at(old);
+        assert_eq!(before.version, old);
+        assert_eq!(
+            before.setup.as_ref().unwrap().key,
+            app.setup.as_ref().unwrap().key
+        );
+        assert_ne!(before.installer().sha256, app.installer().sha256);
+        assert_ne!(before.portable.sha256, app.portable.sha256);
+        assert_eq!(app.at("9.9"), *app);
+        let offer = |now, kept| app.offer(now, kept).version;
+        assert_eq!(offer(None, None), app.version);
+        assert_eq!(offer(Some(old), None), app.version);
+        assert_eq!(offer(Some(old), Some(old)), old);
+        // Updated by other means, or removed: back to the latest.
+        assert_eq!(offer(Some(&app.version), Some(old)), app.version);
+        assert_eq!(offer(None, Some(old)), app.version);
     }
     #[test]
     fn dangerous_or_unknown_entries_are_refused() {

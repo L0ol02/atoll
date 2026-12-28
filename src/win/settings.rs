@@ -1,6 +1,7 @@
 //! Preferences, and the choices made in WinIsland that the whole suite follows.
+use crate::catalog::App;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 use windows::Win32::UI::Shell::{
     FOLDERID_Downloads, FOLDERID_LocalAppData, FOLDERID_RoamingAppData,
 };
@@ -21,6 +22,8 @@ pub struct Settings {
     pub width: i32,
     pub height: i32,
     pub maximized: bool,
+    /// Older versions installed on purpose, by app: they are not offered an update.
+    pub kept: BTreeMap<String, String>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -34,6 +37,7 @@ impl Default for Settings {
             width: 980,
             height: 660,
             maximized: false,
+            kept: BTreeMap::new(),
         }
     }
 }
@@ -91,6 +95,17 @@ impl Settings {
         if let (Some(file), Ok(data)) = (file(), serde_json::to_vec_pretty(self)) {
             let _ = write(&file, &data);
         }
+    }
+    /// Remembers which version of an app was just installed. `latest` is its catalogue entry.
+    pub fn keep(&mut self, latest: &App, version: &str) {
+        if version == latest.version {
+            self.kept.remove(&latest.id);
+        } else {
+            self.kept.insert(latest.id.clone(), version.into());
+        }
+    }
+    pub fn offer(&self, app: &App, installed: Option<&str>) -> App {
+        app.offer(installed, self.kept.get(&app.id).map(String::as_str))
     }
     pub fn downloads(&self) -> Result<PathBuf, String> {
         let chosen = PathBuf::from(&self.zip_folder);

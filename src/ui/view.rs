@@ -55,7 +55,7 @@ pub fn draw(app: &mut App) {
         accent: app.accent(),
     }
     .draw(&mut app.painter);
-    let modal = app.panel || app.ask.is_some();
+    let modal = app.modal();
     title(app);
     hero(app);
     cards(app, !modal);
@@ -65,6 +65,9 @@ pub fn draw(app: &mut App) {
     }
     if app.panel {
         settings(app);
+    }
+    if let Some(index) = app.menu {
+        versions(app, index);
     }
     if app.ask.is_some() {
         question(app);
@@ -156,7 +159,7 @@ fn button(app: &mut App, r: Rect, label: &str, hit: Hit, tone: Tone) {
 fn title(app: &mut App) {
     let shown = entrance(app.opening, 0);
     app.painter.opacity = shown;
-    if !app.panel && app.ask.is_none() {
+    if !app.modal() {
         let list = app.light.target.is_some_and(|r| r.y >= HERO);
         if !list {
             light(app);
@@ -231,7 +234,7 @@ fn hero_words(app: &App) -> (String, String) {
             .apps
             .iter()
             .filter(|a| app.has_update(a))
-            .map(|a| format!("{} {}", a.name, a.version))
+            .map(|a| format!("{} {}", a.name, app.offered(a).version))
             .collect();
         names.extend(own.map(|o| format!("Atoll {}", o.version)));
         return (head, names.join(" · "));
@@ -371,7 +374,8 @@ fn pill(app: &App, right: f32, y: f32, label: &str, color: u32) {
     );
 }
 fn card(app: &mut App, index: usize, r: Rect) {
-    let entry = app.catalog.apps[index].clone();
+    let several = !app.catalog.apps[index].older.is_empty();
+    let entry = app.offered(&app.catalog.apps[index]);
     let empty = Card::default();
     let (installed, stage, error, zip, progress) = {
         let card = app.card(&entry.id).unwrap_or(&empty);
@@ -383,7 +387,12 @@ fn card(app: &mut App, index: usize, r: Rect) {
             card.progress.at,
         )
     };
-    let update = app.has_update(&entry);
+    let update = app.has_update(&app.catalog.apps[index]);
+    // Another version was picked, and it is not an update.
+    let other = !update
+        && installed
+            .as_ref()
+            .is_some_and(|i| i.version != entry.version && several);
     let icon = rect(r.x + 16.0, r.y + 16.0, 52.0, 52.0);
     if !app.painter.image(&entry.id, icon) {
         app.painter.fill(icon, 14.0, veil(0.075));
@@ -403,18 +412,31 @@ fn card(app: &mut App, index: usize, r: Rect) {
     app.painter
         .text(&entry.name, name, 15, true, WHITE, Align::Left);
     let version = match &installed {
-        Some(i) if update => format!("{}  →  {}", i.version, entry.version),
+        Some(i) if update || other => format!("{}  →  {}", i.version, entry.version),
         Some(i) => i.version.clone(),
         None => format!("{} · {}", entry.version, size(entry.installer().size)),
     };
-    app.painter.text(
-        &version,
-        rect(x, r.y + 42.0, r.w - 100.0, 18.0),
-        11,
-        false,
-        MUTED,
-        Align::Left,
+    let line = rect(
+        x,
+        r.y + if several { 44.0 } else { 42.0 },
+        r.w - 100.0,
+        18.0,
     );
+    if several && stage.is_none() {
+        let hit = Hit::Versions(index);
+        let width = app.painter.width(&version, 11, false) + 38.0;
+        let place = rect(x - 9.0, line.y - 2.0, width, 23.0);
+        app.painter
+            .fill(place.inset(squeeze(app, hit)), 11.5, veil(0.075));
+        app.painter
+            .text(&version, line, 11, false, WHITE, Align::Left);
+        let middle = (place.right() - 14.0, place.center().1);
+        glyph(&app.painter, Glyph::Down, middle, 13.0, MUTED);
+        push(app, place, 11.5, hit);
+    } else {
+        app.painter
+            .text(&version, line, 11, false, MUTED, Align::Left);
+    }
     let body = rect(r.x + 16.0, r.y + 80.0, r.w - 32.0, 51.0);
     match (&error, stage) {
         (Some(text), None) => {
@@ -459,6 +481,11 @@ fn card(app: &mut App, index: usize, r: Rect) {
         (None, _) => place(app, t("Installa", "Install"), Do::Install, Tone::Accent),
         (Some(_), true) => {
             place(app, t("Aggiorna", "Update"), Do::Install, Tone::Accent);
+            place(app, t("Apri", "Open"), Do::Open, Tone::Plain);
+        }
+        (Some(_), false) if other => {
+            let label = format!("{} {}", t("Installa", "Install"), entry.version);
+            place(app, &label, Do::Install, Tone::Accent);
             place(app, t("Apri", "Open"), Do::Open, Tone::Plain);
         }
         (Some(_), false) => place(app, t("Apri", "Open"), Do::Open, Tone::Accent),
@@ -527,8 +554,9 @@ fn hint(app: &App) -> String {
     match app.hover.or(app.focus.filter(|_| app.keys)) {
         Some(Hit::Refresh) => words("Controlla gli aggiornamenti · F5", "Check for updates · F5"),
         Some(Hit::Settings) => words("Impostazioni", "Settings"),
+        Some(Hit::Versions(_)) => words("Scegli la versione", "Choose the version"),
         Some(Hit::Card(i, what)) => {
-            let entry = &app.catalog.apps[i.min(app.catalog.apps.len() - 1)];
+            let entry = app.offered(&app.catalog.apps[i.min(app.catalog.apps.len() - 1)]);
             match what {
                 Do::Install => words(
                     "Installa per il tuo utente, senza permessi di amministratore",
@@ -590,6 +618,54 @@ fn panel(app: &mut App, width: f32, height: f32) -> Rect {
     push(app, r, 26.0, Hit::Panel);
     light(app);
     r
+}
+/// The versions of an app, in a list that opens under the one on its card.
+fn versions(app: &mut App, index: usize) {
+    const LINE: f32 = 34.0;
+    let from = app.hits.iter().find(|h| h.2 == Hit::Versions(index));
+    let (Some((from, ..)), Some(entry)) = (from.copied(), app.catalog.apps.get(index).cloned())
+    else {
+        app.menu = None;
+        return;
+    };
+    let now = app.card(&entry.id).and_then(|c| c.installed.clone());
+    let chosen = app.offered(&entry).version;
+    let mut list = entry.versions();
+    // As many as fit in the smallest window.
+    list.truncate(10);
+    let shown = app.fade.at.clamp(0.0, 1.0);
+    let height = list.len() as f32 * LINE + 12.0;
+    let below = from.bottom() + 6.0;
+    let y = below.min(app.height - height - 12.0) - 6.0 * (1.0 - shown);
+    let r = rect(from.x, y, 236.0, height);
+    app.hits.clear();
+    push(app, rect(0.0, 0.0, app.width, app.height), 0.0, Hit::Shade);
+    app.painter.opacity = shown;
+    app.painter.fill(r, 18.0, FLOAT);
+    app.painter.outline(r, 18.0, RIM, 1.0);
+    push(app, r, 18.0, Hit::Panel);
+    light(app);
+    for (i, version) in list.into_iter().enumerate() {
+        let line = rect(r.x + 6.0, r.y + 6.0 + i as f32 * LINE, r.w - 12.0, LINE);
+        if version == chosen {
+            app.painter.fill(line, 12.0, wash(app.accent(), 0.24));
+        }
+        let text = line.inset(1.0);
+        let left = rect(text.x + 11.0, text.y, text.w - 22.0, text.h);
+        app.painter
+            .text(version, left, 12, true, WHITE, Align::Left);
+        let installed = now.as_ref().is_some_and(|n| n.version == version);
+        let (note, color) = match (installed, i) {
+            (true, _) => (t("installata", "installed"), GREEN),
+            (_, 0) => (t("la più recente", "latest"), MUTED),
+            _ => ("", MUTED),
+        };
+        let width = app.painter.width(note, 11, false);
+        let right = rect(left.right() - width, left.y, width + 2.0, left.h);
+        app.painter.text(note, right, 11, false, color, Align::Left);
+        push(app, line, 12.0, Hit::Version(i));
+    }
+    app.painter.opacity = 1.0;
 }
 fn question(app: &mut App) {
     let (head, note) = match &app.ask {

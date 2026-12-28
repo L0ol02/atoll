@@ -89,6 +89,10 @@ pub enum Hit {
     /// The main button of the page.
     Main,
     Card(usize, Do),
+    /// Opens the versions of an app.
+    Versions(usize),
+    /// One line of that list.
+    Version(usize),
     Shade,
     Panel,
     Confirm,
@@ -126,6 +130,8 @@ pub struct Card {
     progress: Spring,
     error: Option<String>,
     zip: Option<PathBuf>,
+    /// Version picked on the card and not installed yet.
+    pick: Option<String>,
 }
 /// The light under the control being pointed at.
 #[derive(Default)]
@@ -174,6 +180,8 @@ pub struct App {
     tracking: bool,
     ask: Option<Ask>,
     panel: bool,
+    /// The app whose versions are shown.
+    menu: Option<usize>,
     message: Option<String>,
     starts: bool,
     /// Close as soon as the job under way has finished.
@@ -220,6 +228,7 @@ impl App {
             tracking: false,
             ask: None,
             panel: false,
+            menu: None,
             message: None,
             starts: false,
             leaving: false,
@@ -257,10 +266,25 @@ impl App {
     fn busy(&self) -> bool {
         self.cards.values().any(|c| c.stage.is_some())
     }
+    /// The app in the version its card offers now.
+    fn offered(&self, app: &Entry) -> Entry {
+        let card = self.card(&app.id);
+        match card.and_then(|c| c.pick.as_ref()) {
+            Some(pick) => app.at(pick),
+            None => {
+                let now = card.and_then(|c| c.installed.as_ref());
+                self.settings.offer(app, now.map(|i| i.version.as_str()))
+            }
+        }
+    }
     fn has_update(&self, app: &Entry) -> bool {
         self.card(&app.id)
             .and_then(|c| c.installed.as_ref())
-            .is_some_and(|i| newer(&app.version, &i.version))
+            .is_some_and(|i| newer(&self.offered(app).version, &i.version))
+    }
+    /// Something in front of the page has to be answered or closed first.
+    fn modal(&self) -> bool {
+        self.ask.is_some() || self.panel || self.menu.is_some()
     }
     fn updates(&self) -> usize {
         self.catalog
@@ -350,6 +374,7 @@ impl App {
             Event::Catalog(result) => {
                 self.checking = false;
                 self.online = Some(result.map(|catalog| self.catalog = catalog));
+                self.menu = None;
                 self.survey();
             }
             Event::Icon(id, png) => self.painter.picture(&id, &png),
@@ -393,6 +418,11 @@ impl App {
     fn done(&mut self, job: Job, file: Option<PathBuf>) {
         match job {
             Job::Install(app) => {
+                if let Some(latest) = self.catalog.app(&app.id) {
+                    self.settings.keep(latest, &app.version);
+                }
+                self.save();
+                self.cards.entry(app.id.clone()).or_default().pick = None;
                 if self.motion() {
                     self.pulse = Some(0.0);
                 }
@@ -438,6 +468,11 @@ impl App {
             Hit::Close => self.leave(),
             Hit::Main => self.act_main(),
             Hit::Card(index, what) => self.act_card(index, what),
+            Hit::Versions(index) => {
+                self.menu = Some(index);
+                self.appear();
+            }
+            Hit::Version(line) => self.pick(line),
             Hit::Shade | Hit::Dismiss => self.dismiss(),
             Hit::Panel => {}
             Hit::Confirm => self.confirm(),
@@ -452,7 +487,7 @@ impl App {
             main => {
                 for app in self.catalog.apps.clone() {
                     if main == Main::InstallAll || self.has_update(&app) {
-                        self.start(Job::Install(app));
+                        self.start(Job::Install(self.offered(&app)));
                     }
                 }
                 // Last, because Atoll restarts when it is done.
@@ -463,7 +498,7 @@ impl App {
         }
     }
     fn act_card(&mut self, index: usize, what: Do) {
-        let Some(app) = self.catalog.apps.get(index).cloned() else {
+        let Some(app) = self.catalog.apps.get(index).map(|a| self.offered(a)) else {
             return;
         };
         match what {
@@ -499,6 +534,16 @@ impl App {
             }
         }
     }
+    /// Takes a version from the open list, and gives the focus back to the card.
+    fn pick(&mut self, line: usize) {
+        let Some(index) = self.menu else { return };
+        if let Some(app) = self.catalog.apps.get(index) {
+            let pick = app.versions().get(line).map(|v| v.to_string());
+            let card = self.cards.entry(app.id.clone()).or_default();
+            (card.pick, card.zip, card.error) = (pick, None, None);
+        }
+        self.dismiss();
+    }
     fn appear(&mut self) {
         self.fade.jump(if self.motion() { 0.0 } else { 1.0 });
         self.fade.to = 1.0;
@@ -513,10 +558,10 @@ impl App {
         self.appear();
     }
     fn dismiss(&mut self) {
+        self.focus = self.menu.take().map(Hit::Versions);
         if self.ask.take().is_none() {
             self.panel = false;
         }
-        self.focus = None;
         self.light.target = None;
     }
     fn confirm(&mut self) {
@@ -647,7 +692,7 @@ impl App {
         }
     }
     fn scroll_by(&mut self, delta: f32) {
-        if self.ask.is_some() || self.panel {
+        if self.modal() {
             return;
         }
         let limit = (self.content - view::list_area(self).h).max(0.0);
@@ -789,7 +834,7 @@ impl App {
         self.focus = Some(stops[next]);
         self.keys = true;
         // Bring a card hidden by the scroll into view.
-        if let Hit::Card(index, _) = stops[next] {
+        if let Hit::Card(index, _) | Hit::Versions(index) = stops[next] {
             let (top, bottom) = view::card_span(self, index);
             let height = view::list_area(self).h;
             let to = self.scroll.to.min(top).max(bottom - height);
@@ -799,7 +844,7 @@ impl App {
     }
     fn key(&mut self, key: VIRTUAL_KEY) {
         let held = |key: VIRTUAL_KEY| unsafe { GetKeyState(key.0 as i32) } < 0;
-        let modal = self.ask.is_some() || self.panel;
+        let modal = self.modal();
         match key {
             VK_TAB => self.step_focus(held(VK_SHIFT)),
             VK_ESCAPE if modal => self.dismiss(),
@@ -809,6 +854,8 @@ impl App {
                 None => {}
             },
             VK_F5 => self.act(Hit::Refresh),
+            VK_DOWN if self.menu.is_some() => self.step_focus(false),
+            VK_UP if self.menu.is_some() => self.step_focus(true),
             VK_DOWN => self.scroll_by(60.0),
             VK_UP => self.scroll_by(-60.0),
             VK_NEXT => self.scroll_by(300.0),

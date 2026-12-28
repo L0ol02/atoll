@@ -9,6 +9,7 @@ use std::f32::consts::{PI, TAU};
 pub enum Glyph {
     Settings,
     Refresh,
+    Down,
     Minimize,
     Maximize,
     Restore,
@@ -57,6 +58,7 @@ pub fn glyph(p: &Painter, kind: Glyph, center: (f32, f32), size: f32, color: u32
             );
             line(&[(17.4, 2.9), (17.4, 7.2), (13.1, 7.2)]);
         }
+        Glyph::Down => line(&[(5.0, 9.0), (12.0, 16.0), (19.0, 9.0)]),
         Glyph::Minimize => line(&[(6.0, 12.0), (18.0, 12.0)]),
         Glyph::Maximize => frame(5.5, 5.5, 13.0),
         Glyph::Restore => {

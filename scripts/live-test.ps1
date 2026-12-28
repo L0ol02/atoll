@@ -120,6 +120,12 @@ $version = (Get-Content $ours -Raw -Encoding UTF8 | ConvertFrom-Json).apps[0].ve
 Assert 'install the public WinIsland' ((Atoll @('--install', 'winisland')) -eq 0)
 Assert "WinIsland $version over it" ((Atoll @('--catalog', $ours, '--install', 'winisland')) -eq 0)
 Assert 'its version' ((Get-ItemPropertyValue "$keys\{092F542C-8D43-4E49-B6A8-69A03702070D}_is1" DisplayVersion) -eq $version)
+$old = (Get-Content $ours -Raw -Encoding UTF8 | ConvertFrom-Json).apps[0].older[0].version
+$kept = { (Get-Content "$env:APPDATA\Atoll\settings.json" -Raw | ConvertFrom-Json).kept.winisland }
+Assert "back to WinIsland $old" ((Atoll @('--catalog', $ours, '--install', 'winisland', '--version', $old)) -eq 0)
+Assert 'the older version is installed and remembered' ((Get-ItemPropertyValue "$keys\{092F542C-8D43-4E49-B6A8-69A03702070D}_is1" DisplayVersion) -eq $old -and (& $kept) -eq $old)
+Assert 'an unknown version is refused' ((Atoll @('--catalog', $ours, '--install', 'winisland', '--version', '9.9')) -eq 1)
+Assert 'and forward again' ((Atoll @('--catalog', $ours, '--install', 'winisland')) -eq 0 -and -not (& $kept))
 foreach ($id in 'winreef', 'winboard') { Assert "install $id" ((Atoll @('--catalog', $ours, '--install', $id)) -eq 0) }
 foreach ($id in 'winisland', 'winreef', 'winboard') { Assert "remove $id" ((Atoll @('--catalog', $ours, '--remove', $id)) -eq 0) }
 Write-Host 'LIVE TEST PASSED'

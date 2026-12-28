@@ -5,6 +5,7 @@
 One window to install, update and remove the apps of the suite on Windows 10 and 11.
 
 - **Choose** which apps to install, or save any of them as a portable ZIP.
+- **Pick a version** from the list on an app's card. The latest is already selected. If you install an older one on purpose, Atoll stops offering its update until you pick the latest again.
 - **Update** one app or everything at once. An open app is closed first and opened again after.
 - **Remove** an app from Atoll or from Windows' own list of installed apps. Its settings stay.
 - **Know** when something new is out, with an optional check when Windows starts.
@@ -43,6 +44,7 @@ This copies the files to [`packages`](packages) and updates the catalogue. Commi
 | `portable` | The ZIP: address, size and SHA-256. Atoll installs from it, leaving out `portable.txt` |
 | `setup` | Only for an app with its own Inno Setup installer, with its key in Windows' list |
 | `close` | How to ask the app to quit: `{"argument": "--exit"}` or `{"window": "Class.Name"}` |
+| `older` | Versions that can still be chosen, newest first, each with its own `version`, `portable` and `setup`. The script keeps this list |
 | `run` | Name of its value under the user's `Run` key, removed with the app |
 
 ## Publish a new Atoll
@@ -53,7 +55,7 @@ Raise `version` in `Cargo.toml`, push, and publish a GitHub release with the tag
 
 | Command | Effect |
 |---|---|
-| `--install <id>`, `--remove <id>`, `--zip <id> <folder>` | One step without a window. The exit code is 0 if it worked |
+| `--install <id>`, `--remove <id>`, `--zip <id> <folder>` | One step without a window. The exit code is 0 if it worked. Add `--version <version>` for an older one |
 | `--uninstall <id>` | Opens Atoll and asks before removing the app |
 | `--check` | Shows a notification if there are updates |
 | `--exit` | Closes the open window |

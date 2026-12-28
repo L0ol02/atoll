@@ -1,7 +1,7 @@
 //! What Atoll does when it is started with arguments.
 use crate::{
     brand,
-    catalog::newer,
+    catalog::{newer, App},
     i18n::t,
     ui,
     win::{
@@ -24,6 +24,8 @@ pub fn run(arguments: &[String]) -> i32 {
             .filter(|a| !a.starts_with("--"))
             .cloned()
     };
+    let version = after("--version", 1);
+    let version = version.as_deref();
     let base = after("--catalog", 1).unwrap_or_else(|| brand::CATALOG_URL.into());
     let result = if let Some(folder) = after("--qa-render", 1) {
         ui::qa::render(&PathBuf::from(folder))
@@ -37,11 +39,12 @@ pub fn run(arguments: &[String]) -> i32 {
         check(&base);
         Ok(())
     } else if let Some(id) = after("--install", 1) {
-        quietly(base, Job::Install, &id)
+        quietly(base, Job::Install, &id, version)
     } else if let Some(id) = after("--remove", 1) {
-        quietly(base, Job::Remove, &id)
+        quietly(base, Job::Remove, &id, None)
     } else if let (Some(id), Some(folder)) = (after("--zip", 1), after("--zip", 2)) {
-        quietly(base, |app| Job::Zip(app, PathBuf::from(&folder)), &id)
+        let job = |app| Job::Zip(app, PathBuf::from(&folder));
+        quietly(base, job, &id, version)
     } else {
         ui::run(base, after("--uninstall", 1).as_deref(), has("--updated")).map_err(|e| e.message())
     };
@@ -55,14 +58,31 @@ pub fn run(arguments: &[String]) -> i32 {
     }
 }
 /// One job without a window, for scripts and tests.
-fn quietly(base: String, job: impl Fn(crate::catalog::App) -> Job, id: &str) -> Result<(), String> {
+fn quietly(
+    base: String,
+    job: impl Fn(App) -> Job,
+    id: &str,
+    version: Option<&str>,
+) -> Result<(), String> {
     let catalog = fetch_catalog(&base)?;
-    let app = catalog.app(id).ok_or("unknown app")?.clone();
+    let latest = catalog.app(id).ok_or("unknown app")?;
+    let app = match version {
+        Some(version) if latest.versions().contains(&version) => latest.at(version),
+        Some(_) => return Err("unknown version".into()),
+        None => latest.clone(),
+    };
     let worker = Worker::start(base, || {});
     worker.add(job(app));
     for event in &worker.events {
         match event {
-            Event::Done(..) => return Ok(()),
+            Event::Done(job, _) => {
+                if let Job::Install(app) = job {
+                    let mut settings = Settings::load();
+                    settings.keep(latest, &app.version);
+                    settings.save();
+                }
+                return Ok(());
+            }
             Event::Failed(_, error) => return Err(error),
             Event::Cancelled(_) => return Err("cancelled".into()),
             _ => {}
@@ -72,7 +92,8 @@ fn quietly(base: String, job: impl Fn(crate::catalog::App) -> Job, id: &str) -> 
 }
 /// The check when Windows starts: a notification if there is something new, otherwise nothing.
 fn check(base: &str) {
-    ui::apply_language(&Settings::load());
+    let settings = Settings::load();
+    ui::apply_language(&settings);
     // The network may come up after the desktop.
     let catalog = [0, 20, 60, 180].into_iter().find_map(|wait| {
         std::thread::sleep(std::time::Duration::from_secs(wait));
@@ -82,8 +103,11 @@ fn check(base: &str) {
     let mut names: Vec<String> = catalog
         .apps
         .iter()
-        .filter(|app| apps::installed(app).is_some_and(|i| newer(&app.version, &i.version)))
-        .map(|app| format!("{} {}", app.name, app.version))
+        .filter_map(|app| {
+            let now = apps::installed(app)?.version;
+            let app = settings.offer(app, Some(&now));
+            newer(&app.version, &now).then(|| format!("{} {}", app.name, app.version))
+        })
         .collect();
     if let Some(own) = catalog
         .atoll

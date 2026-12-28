@@ -50,7 +50,7 @@ pub fn render(folder: &Path) -> Result<(), String> {
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     let cell = unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        create(Settings::default(), brand::CATALOG_URL).map_err(|e| e.message())?
+        create(Settings::default(), "").map_err(|e| e.message())?
     };
     let app = &mut *cell.borrow_mut();
     let size = (980.0, 660.0);
@@ -119,6 +119,18 @@ pub fn render(folder: &Path) -> Result<(), String> {
         app.ask = Some(Ask::Remove(app.catalog.apps[1].clone().into()));
         shot(app, folder, &name("remove"), size, 1.0)?;
         app.ask = None;
+    }
+    // The versions of an app, and one picked that is older than the one installed.
+    for english in [false, true] {
+        i18n::set_english(english);
+        let tag = if english { "en" } else { "it" };
+        sample(app, latest);
+        app.hover = Some(Hit::Version(1));
+        app.menu = Some(0);
+        shot(app, folder, &format!("versions-{tag}"), size, 1.5)?;
+        app.pick(1);
+        (app.hover, app.focus) = (None, None);
+        shot(app, folder, &format!("older-{tag}"), size, 1.0)?;
     }
     // A longer catalogue, to see the list scroll.
     let entry = app.catalog.apps[1].clone();

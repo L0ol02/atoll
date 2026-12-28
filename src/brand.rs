@@ -9,4 +9,5 @@ pub const BUILT_IN_CATALOG: &[u8] = include_bytes!("../catalog.json");
 pub const BUILT_IN_ICONS: &[(&str, &[u8])] = &[
     ("winisland", include_bytes!("../icons/winisland.png")),
     ("winreef", include_bytes!("../icons/winreef.png")),
+    ("winboard", include_bytes!("../icons/winboard.png")),
 ];
