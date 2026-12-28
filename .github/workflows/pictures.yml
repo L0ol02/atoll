@@ -1,0 +1,22 @@
+name: Pictures
+on: push
+permissions:
+  contents: read
+jobs:
+  draw:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked
+      - shell: powershell
+        run: |
+          Start-Process target\release\atoll.exe '--qa-render qa-out' -Wait
+          Add-Type -AssemblyName System.Drawing
+          foreach ($n in 'versions-en', 'versions-it', 'older-it', 'choose-it') {
+            $image = [System.Drawing.Image]::FromFile((Resolve-Path "qa-out\$n.bmp"))
+            $m = New-Object IO.MemoryStream
+            $image.Save($m, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+            $t = [Convert]::ToBase64String($m.ToArray())
+            Write-Output "PIC $n BEGIN"
+            for ($i = 0; $i -lt $t.Length; $i += 4000) { Write-Output "PIC $($t.Substring($i, [Math]::Min(4000, $t.Length - $i)))" }
+          }
