@@ -180,6 +180,11 @@ Assert "back to WinIsland $old" ((Atoll @('--catalog', $ours, '--install', 'wini
 Assert 'the older version is installed and remembered' ((Get-ItemPropertyValue "$keys\{092F542C-8D43-4E49-B6A8-69A03702070D}_is1" DisplayVersion) -eq $old -and (& $kept) -eq $old)
 Assert 'an unknown version is refused' ((Atoll @('--catalog', $ours, '--install', 'winisland', '--version', '9.9')) -eq 1)
 Assert 'and forward again' ((Atoll @('--catalog', $ours, '--install', 'winisland')) -eq 0 -and -not (& $kept))
-foreach ($id in 'winreef', 'winboard') { Assert "install $id" ((Atoll @('--catalog', $ours, '--install', $id)) -eq 0) }
-foreach ($id in 'winisland', 'winreef', 'winboard') { Assert "remove $id" ((Atoll @('--catalog', $ours, '--remove', $id)) -eq 0) }
+foreach ($id in 'winreef', 'winboard', 'winlense') { Assert "install $id" ((Atoll @('--catalog', $ours, '--install', $id)) -eq 0) }
+# The installed copy of WinLense opens, and Atoll closes it to remove it.
+$lense = Start-Process "$programs\WinLense\WinLense.exe" -PassThru
+Start-Sleep 5
+Assert 'WinLense opens' (-not $lense.HasExited)
+foreach ($id in 'winisland', 'winreef', 'winboard', 'winlense') { Assert "remove $id" ((Atoll @('--catalog', $ours, '--remove', $id)) -eq 0) }
+Assert 'WinLense was closed' ($lense.WaitForExit(5000))
 Write-Host 'LIVE TEST PASSED'
