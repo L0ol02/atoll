@@ -75,7 +75,7 @@
     {
       "id": "winboard",
       "name": "WinBoard",
-      "version": "0.3.0",
+      "version": "0.4.0",
       "about": {
         "it": "Una lavagna per diagrammi e idee, da solo o dal vivo con un amico: forme, grafici, note e disegno a mano.",
         "en": "A board for diagrams and ideas, alone or live with a friend: shapes, charts, notes and drawing by hand."
@@ -86,10 +86,20 @@
         "argument": "--exit"
       },
       "portable": {
-        "url": "packages/winboard/WinBoard-0.3.0-portable.zip",
-        "size": 3145966,
-        "sha256": "f0a722982e0b744b4f155de87c5f2d443ed18ec6dcbe3bcd45f0356bd4c50018"
-      }
+        "url": "packages/winboard/WinBoard-0.4.0-portable.zip",
+        "size": 3961120,
+        "sha256": "a136db85c41b76e5ca7a94d799f91b0bcb246c8c70805bc46c1a004d58d169fa"
+      },
+      "older": [
+        {
+          "version": "0.3.0",
+          "portable": {
+            "url": "packages/winboard/WinBoard-0.3.0-portable.zip",
+            "size": 3145966,
+            "sha256": "f0a722982e0b744b4f155de87c5f2d443ed18ec6dcbe3bcd45f0356bd4c50018"
+          }
+        }
+      ]
     }
   ],
   "atoll": {
