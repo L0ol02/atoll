@@ -1,0 +1,54 @@
+# The vulnerabilities WinLense checks against. Rebuilt every six hours and kept in the release `winlense-data`.
+name: WinLense data
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    paths: ['winlense/**', '.github/workflows/winlense-data.yml']
+permissions:
+  contents: read
+concurrency:
+  group: winlense-data-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 winlense/feed.py out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: winlense-data
+          path: out
+          retention-days: 7
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: winlense-data
+          path: out
+      - name: Replace the published data
+        run: |
+          gh release view winlense-data > /dev/null 2>&1 || gh release create winlense-data --latest=false --prerelease --title "WinLense data" --notes "The vulnerabilities WinLense checks against. Rebuilt every six hours."
+          # The new file first, then the page that points to it, so nobody finds a gap.
+          gh release upload winlense-data out/winlense-*.gz --clobber
+          gh release upload winlense-data out/winlense.json --clobber
+          # Whoever is downloading the previous one can finish.
+          gh release view winlense-data --json assets --jq '.assets[].name | select(endswith(".gz"))' | sort -r | tail -n +3 | xargs -r -n1 gh release delete-asset winlense-data --yes
+      # GitHub stops the schedules of a repository without commits for 60 days; this starts the count again.
+      - name: Stay scheduled
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/winlense-data.yml/enable"
