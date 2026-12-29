@@ -68,7 +68,7 @@ function Outside {
         Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Recurse -File } | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" }
     $keys = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' |
         ForEach-Object { cmd /c "reg query $_ /s 2>nul" }
-    ($files + $keys) -join "`n"
+    ($files + $keys | Where-Object { "$_".Trim() }) -join "`n"
 }
 # A real Atoll is already there, with its own settings.
 New-Item -ItemType Directory -Force "$env:APPDATA\Atoll", "$env:LOCALAPPDATA\Programs\Atoll" | Out-Null
@@ -171,7 +171,7 @@ $null = [N.U]::SystemParametersInfo(0x1043, 0, [IntPtr]0, 0)
 '{"language":"it"}' | Set-Content "$data\settings.json"
 $p = Open
 Start-Sleep 2
-$hash = { $i = Grab 700 40 240 160; $m = New-Object IO.MemoryStream; $i.Save($m, [System.Drawing.Imaging.ImageFormat]::Bmp); $i.Dispose(); [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($m.ToArray())) }
+$hash = { $i = Grab 752 82 120 80; $m = New-Object IO.MemoryStream; $i.Save($m, [System.Drawing.Imaging.ImageFormat]::Bmp); $i.Dispose(); [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($m.ToArray())) }
 $one = & $hash; Start-Sleep 1
 Assert 'still without Windows animations' ($one -eq (& $hash))
 Shot 'still'

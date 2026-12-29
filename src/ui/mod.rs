@@ -845,8 +845,13 @@ impl App {
     fn wake(&mut self) {
         self.mascot.set(self.mood());
         if self.moving() {
-            // The sea is slow: 30 frames a second are enough when it moves alone.
-            let pace = if self.lively() { 10 } else { 33 };
+            // Windows rounds to its own clock of 15.6 ms: 64, 32 or 21 frames a second. The last
+            // is enough for the slow sea, not for the mascot.
+            let pace = match (self.lively(), self.animated()) {
+                (true, _) => 10,
+                (_, true) => 31,
+                _ => 33,
+            };
             unsafe { SetTimer(self.hwnd, FRAME, pace, None) };
         }
         self.redraw();

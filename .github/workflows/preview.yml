@@ -35,6 +35,8 @@ jobs:
             $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName))
             Write-Output "FILE $($file.Name) BEGIN"
             for ($k = 0; $k -lt $text.Length; $k += 8000) { Write-Output "FILE $($text.Substring($k, [Math]::Min(8000, $text.Length - $k)))" }
+            # The log loses lines when they come too fast.
+            Start-Sleep -Milliseconds 150
           }
       - uses: actions/upload-artifact@v4
         if: always()
