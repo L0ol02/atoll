@@ -1,6 +1,9 @@
 //! Everything that carries the product's name or address, in one place.
 pub const NAME: &str = "Atoll";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// A copy to try beside the real one: it keeps everything in a folder of its own and never
+/// touches what is installed. Built with `--features preview`.
+pub const PREVIEW: bool = cfg!(feature = "preview");
 /// The list of apps. Adding an app to the suite means adding it to this file, not to Atoll.
 pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/L0ol02/atoll/main/catalog.json";
 /// Shown until the online list has been read for the first time.

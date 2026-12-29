@@ -56,6 +56,13 @@ impl Spring {
 pub fn phase(now: f32, from: f32, to: f32) -> f32 {
     ((now - from) / (to - from)).clamp(0.0, 1.0)
 }
+pub fn mix(from: f32, to: f32, share: f32) -> f32 {
+    from + (to - from) * share
+}
+/// Leaves and lands softly.
+pub fn smooth(t: f32) -> f32 {
+    t * t * (3.0 - 2.0 * t)
+}
 /// Leaves fast and lands softly.
 pub fn ease(t: f32) -> f32 {
     1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
@@ -91,7 +98,7 @@ mod tests {
     }
     #[test]
     fn curves_start_and_end_in_place() {
-        for curve in [ease, pop] {
+        for curve in [ease, pop, smooth] {
             assert!(curve(0.0).abs() < 0.001 && (curve(1.0) - 1.0).abs() < 0.001);
         }
         assert_eq!(

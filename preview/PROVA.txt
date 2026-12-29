@@ -1,0 +1,32 @@
+﻿ATOLL · PROVA DELLA MASCOTTE
+
+COME SI AVVIA
+Estrai tutto lo ZIP in una cartella e apri Atoll.exe. Non si installa nulla.
+Se Windows mostra "PC protetto", scegli Ulteriori informazioni > Esegui comunque:
+il file non ha una firma digitale. Puoi tenere aperto anche il tuo Atoll normale.
+
+COSA PROVARE IN DUE MINUTI
+1. Guarda l'apertura: il nucleo si sveglia e i quattro segmenti prendono velocità.
+2. Passa il puntatore sulla mascotte, in alto a destra.
+3. Usa i pulsanti in alto (Puntatore, Pensa, Lavora, Riuscito, Errore, Dorme).
+   Mostrano le reazioni senza fare altro. "Riposo" ferma quelle che continuano.
+   Questi pulsanti esistono solo in questa prova.
+4. Installa WinReef: la mascotte lavora durante il download e poi festeggia.
+   Il download è vero, ma l'app finisce solo nella cartella della prova.
+5. Lascia la finestra ferma per un minuto: la mascotte si addormenta.
+
+COME SI SPEGNE LA MASCOTTE
+Impostazioni (i due cursori in alto) > Mascotte. La scelta resta al riavvio.
+Con "Animazioni" spento la mascotte resta, ma ferma.
+
+DOVE SALVA
+Tutto nella cartella "Atoll-prova-dati", accanto ad Atoll.exe: impostazioni,
+catalogo, app installate per prova e ZIP scaricati.
+Non legge e non cambia il tuo Atoll, le tue app installate o il registro.
+Per questo le app risultano da installare anche se le hai già.
+Da WinIsland legge soltanto il colore scelto, come fa l'Atoll normale.
+WinIsland installato qui non si apre: userebbe le tue impostazioni vere.
+L'avvio con Windows e l'aggiornamento di Atoll qui sono disattivati.
+
+COME SI ELIMINA
+Chiudi Atoll e le app aperte da questa prova, poi cancella la cartella estratta.

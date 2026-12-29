@@ -42,7 +42,11 @@ pub struct Installed {
 }
 /// `%LOCALAPPDATA%\Programs`, where apps for one user belong.
 fn programs() -> Result<PathBuf, String> {
-    Ok(folder(&FOLDERID_LocalAppData)?.join("Programs"))
+    let home = match settings::sandbox() {
+        Some(folder) => folder,
+        None => folder(&FOLDERID_LocalAppData)?,
+    };
+    Ok(home.join("Programs"))
 }
 fn key(app: &App) -> String {
     match &app.setup {
@@ -51,6 +55,9 @@ fn key(app: &App) -> String {
     }
 }
 pub fn installed(app: &App) -> Option<Installed> {
+    if brand::PREVIEW {
+        return trial::installed(app);
+    }
     let key = key(app);
     let folder = PathBuf::from(registry::read(&key, "InstallLocation")?);
     folder.join(&app.exe).is_file().then(|| Installed {
@@ -182,6 +189,9 @@ fn link(name: &str) -> Result<PathBuf, String> {
 }
 /// Installs or updates from a package that has already been verified.
 pub fn install(app: &App, data: &[u8]) -> Result<(), String> {
+    if brand::PREVIEW {
+        return trial::install(app, data);
+    }
     keep_self()?;
     let was_open = close(app)?;
     if app.setup.is_some() {
@@ -238,6 +248,9 @@ fn run_setup(app: &App, data: &[u8]) -> Result<(), String> {
 }
 /// Removes the app and its start-up entry. Its preferences stay, as with its own uninstaller.
 pub fn uninstall(app: &App) -> Result<(), String> {
+    if brand::PREVIEW {
+        return trial::uninstall(app);
+    }
     let Some(current) = installed(app) else {
         return Ok(());
     };
@@ -306,6 +319,72 @@ pub fn reveal(path: &Path) {
         .spawn();
 }
 
+/// What a preview does instead: real downloads and real files, all inside its own folder.
+mod trial {
+    use super::*;
+    const VERSION: &str = ".atoll-version";
+    const PORTABLE: &str = "portable.txt";
+
+    pub fn refusal() -> String {
+        t(
+            "Non disponibile in questa prova.",
+            "Not available in this preview.",
+        )
+        .into()
+    }
+    fn home(app: &App) -> Result<PathBuf, String> {
+        Ok(programs()?.join(&app.name))
+    }
+    /// The real copy of the app may be open: only the one in the preview's folder matters.
+    fn free(app: &App, folder: &Path) -> Result<(), String> {
+        if !running(&app.exe).iter().any(|(_, p)| p.starts_with(folder)) {
+            return Ok(());
+        }
+        let text = t(
+            "è ancora aperto. Chiudilo e riprova.",
+            "is still open. Close it and try again.",
+        );
+        Err(format!("{} {text}", app.name))
+    }
+    pub fn installed(app: &App) -> Option<Installed> {
+        let folder = home(app).ok()?;
+        let version = std::fs::read_to_string(folder.join(VERSION)).ok()?;
+        folder
+            .join(&app.exe)
+            .is_file()
+            .then_some(Installed { version, folder })
+    }
+    pub fn install(app: &App, data: &[u8]) -> Result<(), String> {
+        let folder = home(app)?;
+        free(app, &folder)?;
+        package::install(data, &folder, &app.exe).map_err(explain)?;
+        let own = |file: &package::Entry| file.path.ends_with(PORTABLE);
+        let mut files = vec![(VERSION, app.version.as_str())];
+        if package::unzip(data).is_ok_and(|files| files.iter().any(own)) {
+            files.push((PORTABLE, ""));
+        }
+        let mut write = files
+            .into_iter()
+            .map(|(name, text)| std::fs::write(folder.join(name), text));
+        write
+            .try_for_each(|r| r)
+            .map_err(|e| explain(package::Error::Io(e)))
+    }
+    pub fn uninstall(app: &App) -> Result<(), String> {
+        let folder = home(app)?;
+        free(app, &folder)?;
+        std::fs::remove_dir_all(folder).map_err(|e| e.to_string())
+    }
+    /// An app without a portable mode would open on the user's real settings.
+    pub fn opens(folder: &Path) -> bool {
+        folder.join(PORTABLE).is_file()
+    }
+}
+/// Whether an app can be opened without consequences outside a preview.
+pub fn may_open(folder: &Path) -> bool {
+    !brand::PREVIEW || trial::opens(folder)
+}
+
 // --- Atoll itself ---
 
 fn own_key() -> String {
@@ -316,6 +395,9 @@ pub fn own_path() -> Result<PathBuf, String> {
     Ok(programs()?.join(brand::NAME).join(SELF_EXE))
 }
 pub fn own_version() -> Option<String> {
+    if brand::PREVIEW {
+        return None;
+    }
     own_path()
         .ok()?
         .is_file()
@@ -365,6 +447,9 @@ pub fn place_self(data: &[u8], version: &str) -> Result<PathBuf, String> {
 /// A downloaded `Atoll.exe` opens the installed copy, bringing it up to date first if needed.
 /// Otherwise the old download would go on asking for an update that has already been made.
 pub fn hand_over(arguments: &[String]) -> bool {
+    if brand::PREVIEW {
+        return false;
+    }
     let (Ok(current), Ok(own), Some(version)) =
         (std::env::current_exe(), own_path(), own_version())
     else {
@@ -388,6 +473,9 @@ pub fn hand_over(arguments: &[String]) -> bool {
 /// hand over by themselves. That copy has already closed and left no trace of its place, so this
 /// looks where Atoll was started, in Downloads, on the desktop, and behind Atoll's own shortcuts.
 pub fn renew_downloads() {
+    if brand::PREVIEW {
+        return;
+    }
     let Some(data) = std::env::current_exe()
         .ok()
         .and_then(|p| std::fs::read(p).ok())
@@ -454,9 +542,12 @@ pub fn sweep() {
     }
 }
 pub fn starts_with_windows() -> bool {
-    registry::read(registry::RUN, brand::NAME).is_some()
+    !brand::PREVIEW && registry::read(registry::RUN, brand::NAME).is_some()
 }
 pub fn start_with_windows(on: bool) -> Result<(), String> {
+    if brand::PREVIEW {
+        return Err(trial::refusal());
+    }
     if !on {
         return registry::remove_value(registry::RUN, brand::NAME);
     }
@@ -466,6 +557,9 @@ pub fn start_with_windows(on: bool) -> Result<(), String> {
 }
 /// Removes Atoll. A copy in the temporary folder deletes the executable once this process ends.
 pub fn remove_self() -> Result<(), String> {
+    if brand::PREVIEW {
+        return Err(trial::refusal());
+    }
     let copy = std::env::temp_dir().join("Atoll-remove.exe");
     std::fs::copy(std::env::current_exe().map_err(|e| e.to_string())?, &copy)
         .map_err(|e| e.to_string())?;

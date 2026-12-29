@@ -109,7 +109,8 @@ impl Package {
 impl App {
     /// What Atoll downloads to install the app.
     pub fn installer(&self) -> &Package {
-        self.setup.as_ref().map_or(&self.portable, |s| &s.package)
+        let setup = self.setup.as_ref().filter(|_| !crate::brand::PREVIEW);
+        setup.map_or(&self.portable, |s| &s.package)
     }
     /// Every version offered, the latest first.
     pub fn versions(&self) -> Vec<&str> {

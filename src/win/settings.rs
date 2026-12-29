@@ -1,5 +1,5 @@
 //! Preferences, and the choices made in WinIsland that the whole suite follows.
-use crate::catalog::App;
+use crate::{brand, catalog::App};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 use windows::Win32::UI::Shell::{
@@ -17,6 +17,7 @@ pub struct Settings {
     /// Percent.
     pub zoom: u32,
     pub animations: bool,
+    pub mascot: bool,
     /// Where portable ZIPs go; empty means Downloads.
     pub zip_folder: String,
     pub width: i32,
@@ -33,6 +34,7 @@ impl Default for Settings {
             accent: 0,
             zoom: 100,
             animations: true,
+            mascot: true,
             zip_folder: String::new(),
             width: 980,
             height: 660,
@@ -41,7 +43,15 @@ impl Default for Settings {
         }
     }
 }
+/// Where a preview keeps everything: beside its executable.
+pub fn sandbox() -> Option<PathBuf> {
+    let exe = brand::PREVIEW.then(std::env::current_exe)?.ok()?;
+    Some(exe.parent()?.join("Atoll-prova-dati"))
+}
 fn file() -> Option<PathBuf> {
+    if let Some(folder) = sandbox() {
+        return Some(folder.join("settings.json"));
+    }
     Some(
         super::folder(&FOLDERID_RoamingAppData)
             .ok()?
@@ -51,6 +61,9 @@ fn file() -> Option<PathBuf> {
 }
 /// Folder for what can be downloaded again: the last catalogue and its icons.
 pub fn cache() -> Option<PathBuf> {
+    if let Some(folder) = sandbox() {
+        return Some(folder.join("cache"));
+    }
     Some(super::folder(&FOLDERID_LocalAppData).ok()?.join("Atoll"))
 }
 /// Writes beside the file and swaps, so an interruption never leaves half a file.
@@ -111,6 +124,10 @@ impl Settings {
         let chosen = PathBuf::from(&self.zip_folder);
         if chosen.is_dir() {
             return Ok(chosen);
+        }
+        if let Some(folder) = sandbox().map(|s| s.join("ZIP")) {
+            let made = std::fs::create_dir_all(&folder);
+            return made.map(|_| folder).map_err(|e| e.to_string());
         }
         super::folder(&FOLDERID_Downloads)
     }

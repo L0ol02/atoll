@@ -53,6 +53,7 @@ pub fn draw(app: &mut App) {
         opening: app.opening,
         pulse: app.pulse,
         accent: app.accent(),
+        mascot: app.settings.mascot.then(|| app.figure()),
     }
     .draw(&mut app.painter);
     let modal = app.modal();
@@ -174,6 +175,9 @@ fn title(app: &mut App) {
         WHITE,
         Align::Left,
     );
+    if brand::PREVIEW && app.settings.mascot {
+        reactions(app);
+    }
     let frame = if app.maximized {
         Glyph::Restore
     } else {
@@ -195,6 +199,36 @@ fn title(app: &mut App) {
     // They were placed from the right; the keyboard moves from the left.
     app.hits.reverse();
     app.painter.opacity = 1.0;
+}
+/// In a preview, the reactions that would need a real download or a real fault.
+fn reactions(app: &mut App) {
+    let names = [
+        (Mood::Hover, t("Puntatore", "Pointer")),
+        (Mood::Thinking, t("Pensa", "Thinks")),
+        (Mood::Working, t("Lavora", "Works")),
+        (Mood::Success, t("Riuscito", "Success")),
+        (Mood::Error, t("Errore", "Error")),
+        (Mood::Sleeping, t("Dorme", "Sleeps")),
+        (Mood::Idle, t("Riposo", "Rests")),
+    ];
+    let mut x = MARGIN + 92.0;
+    for (mood, name) in names {
+        let width = button_width(app, name, 9.0);
+        let r = rect(x, 14.0, width, 24.0);
+        let on = app.demo == Some(mood);
+        app.painter.fill(
+            r.inset(squeeze(app, Hit::Try(mood))),
+            12.0,
+            if on {
+                wash(app.accent(), 0.24)
+            } else {
+                veil(0.075)
+            },
+        );
+        app.painter.text(name, r, 11, true, WHITE, Align::Center);
+        push(app, r, 12.0, Hit::Try(mood));
+        x += width + 4.0;
+    }
 }
 fn hero_words(app: &App) -> (String, String) {
     let own = app.own_update();
@@ -554,6 +588,10 @@ fn hint(app: &App) -> String {
     match app.hover.or(app.focus.filter(|_| app.keys)) {
         Some(Hit::Refresh) => words("Controlla gli aggiornamenti · F5", "Check for updates · F5"),
         Some(Hit::Settings) => words("Impostazioni", "Settings"),
+        Some(Hit::Try(_)) => words(
+            "Solo in questa prova: mostra la reazione senza fare nulla",
+            "Only in this preview: plays the reaction and does nothing else",
+        ),
         Some(Hit::Versions(_)) => words("Scegli la versione", "Choose the version"),
         Some(Hit::Card(i, what)) => {
             let entry = app.offered(&app.catalog.apps[i.min(app.catalog.apps.len() - 1)]);
@@ -756,7 +794,7 @@ fn switch(app: &mut App, right: f32, y: f32, on: bool, choice: Choice) {
 }
 fn settings(app: &mut App) {
     let here = apps::own_version().is_some();
-    let r = panel(app, 480.0, 390.0);
+    let r = panel(app, 480.0, 433.0);
     let head = rect(r.x + 24.0, r.y + 18.0, 300.0, 26.0);
     app.painter.text(
         t("Impostazioni", "Settings"),
@@ -790,6 +828,13 @@ fn settings(app: &mut App) {
         (
             t("Animazioni", "Animations"),
             t("Mare, molle e apertura", "Sea, springs and opening"),
+        ),
+        (
+            t("Mascotte", "Mascot"),
+            t(
+                "Accanto al titolo, reagisce a quello che fa Atoll",
+                "Beside the headline, it reacts to what Atoll does",
+            ),
         ),
         (
             t("Avvisami degli aggiornamenti", "Tell me about updates"),
@@ -879,7 +924,8 @@ fn settings(app: &mut App) {
         app.settings.animations,
         Choice::Animations,
     );
-    switch(app, right, row(5), app.starts, Choice::Startup);
+    switch(app, right, row(5), app.settings.mascot, Choice::Mascot);
+    switch(app, right, row(6), app.starts, Choice::Startup);
     let y = r.bottom() - 54.0;
     let version = format!("Atoll {}", brand::VERSION);
     app.painter.text(

@@ -1,10 +1,14 @@
 //! The opening animation and the slow sea behind the cards.
 use super::{
     glyph::{sweep, REEF},
+    mascot,
     paint::{rect, Painter},
     theme::*,
 };
-use crate::motion::{ease, phase, pop};
+use crate::{
+    mascot::Look,
+    motion::{ease, phase, pop},
+};
 use std::f32::consts::TAU;
 
 /// Length of the opening, in seconds.
@@ -21,6 +25,10 @@ pub fn entrance(opening: f32, order: usize) -> f32 {
     let start = 0.60 + order as f32 * 0.07;
     ease(phase(opening, start, start + 0.32))
 }
+/// Where the atoll rests, beside the headline.
+pub fn home(width: f32) -> (f32, f32) {
+    (width - 168.0, 122.0)
+}
 pub struct Scene {
     pub width: f32,
     pub height: f32,
@@ -31,16 +39,14 @@ pub struct Scene {
     /// Seconds since something was installed, for one bright wave.
     pub pulse: Option<f32>,
     pub accent: u32,
+    /// The mascot, in place of the plain reef.
+    pub mascot: Option<Look>,
 }
 impl Scene {
-    /// Where the atoll rests, beside the headline.
-    fn home(&self) -> (f32, f32) {
-        (self.width - 168.0, 122.0)
-    }
     pub fn draw(&self, p: &mut Painter) {
         let settled = ease(phase(self.opening, TRAVEL, OPENING));
         let start = (self.width / 2.0, self.height * 0.46);
-        let home = self.home();
+        let home = home(self.width);
         let center = (
             start.0 + (home.0 - start.0) * settled,
             start.1 + (home.1 - start.1) * settled,
@@ -48,8 +54,12 @@ impl Scene {
         let light = ease(phase(self.opening, FALL, 0.9));
         self.sea(p, center, light);
         let size = 1.55 - 0.55 * settled;
-        self.reef(p, center, size);
-        self.island(p, center, size);
+        if let Some(look) = &self.mascot {
+            mascot::draw(p, look, center, mascot::SIDE * size);
+        } else {
+            self.reef(p, center, size);
+            self.island(p, center, size);
+        }
     }
     fn sea(&self, p: &mut Painter, center: (f32, f32), light: f32) {
         let (w, h) = (self.width, self.height);

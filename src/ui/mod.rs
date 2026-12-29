@@ -1,5 +1,6 @@
 //! The window: state, input and messages. Drawing is in `view.rs`.
 mod glyph;
+mod mascot;
 mod paint;
 pub mod qa;
 mod scene;
@@ -9,6 +10,7 @@ use crate::{
     brand,
     catalog::{newer, App as Entry, Catalog, Release},
     i18n::{self, t},
+    mascot::{Look as Figure, Mascot, State as Mood},
     motion::Spring,
     win::{
         apps::{self, Installed},
@@ -47,7 +49,19 @@ use windows::{
     },
 };
 
-const CLASS: PCWSTR = w!("Atoll.Main");
+/// A preview has names of its own, so it runs beside the real Atoll.
+const CLASS: PCWSTR = if brand::PREVIEW {
+    w!("Atoll.Preview")
+} else {
+    w!("Atoll.Main")
+};
+const SINGLETON: PCWSTR = if brand::PREVIEW {
+    w!("Local\\Atoll.Preview.Singleton")
+} else {
+    w!("Local\\Atoll.Singleton")
+};
+/// Seconds without a movement of the pointer or a key before the mascot falls asleep.
+const DROWSY: f32 = 60.0;
 /// From the worker: events are waiting.
 const NEWS: u32 = WM_APP + 1;
 /// From a second launch: 0 shows the window, 1 closes it.
@@ -75,6 +89,7 @@ pub enum Choice {
     Zoom(i32),
     Folder,
     Animations,
+    Mascot,
     Startup,
     RemoveAtoll,
 }
@@ -98,6 +113,8 @@ pub enum Hit {
     Confirm,
     Dismiss,
     Choice(Choice),
+    /// Only in a preview: plays a reaction without its cause.
+    Try(Mood),
 }
 /// A question in front of the page.
 #[derive(Clone, Debug, PartialEq)]
@@ -160,12 +177,23 @@ pub struct App {
     /// Windows 10: square corners, and the outline is ours to draw.
     square: bool,
     active: bool,
+    minimized: bool,
     occluded: bool,
     /// Animation effects in Windows' own settings.
     system_motion: bool,
     time: f32,
     opening: f32,
     pulse: Option<f32>,
+    mascot: Mascot,
+    /// Something in the current run of jobs went wrong.
+    failed: bool,
+    /// The last job went well, while the footer says so. For the mascot without animations.
+    cheer: bool,
+    /// A reaction being tried in a preview.
+    demo: Option<Mood>,
+    /// Seconds since the last movement of the pointer or key.
+    quiet: f32,
+    pointer: POINT,
     last: Instant,
     light: Light,
     fade: Spring,
@@ -210,11 +238,18 @@ impl App {
             maximized: false,
             square: false,
             active: true,
+            minimized: false,
             occluded: false,
             system_motion: true,
             time: 0.0,
             opening: 0.0,
             pulse: None,
+            mascot: Mascot::default(),
+            failed: false,
+            cheer: false,
+            demo: None,
+            quiet: 0.0,
+            pointer: POINT::default(),
             last: Instant::now(),
             light: Light::default(),
             fade: Spring::default(),
@@ -305,7 +340,7 @@ impl App {
         self.catalog
             .atoll
             .as_ref()
-            .filter(|own| online && newer(&own.version, brand::VERSION))
+            .filter(|own| !brand::PREVIEW && online && newer(&own.version, brand::VERSION))
     }
     fn main(&self) -> Main {
         if self.busy() || self.checking && self.online.is_none() {
@@ -344,10 +379,15 @@ impl App {
         let Some(id) = job.id().map(str::to_string) else {
             return;
         };
+        let first = !self.busy();
         let card = self.cards.entry(id).or_default();
         if card.stage.is_some() || self.leaving {
             return;
         }
+        if first {
+            self.failed = false;
+        }
+        self.cheer = false;
         card.stage = Some(Stage::Queued);
         card.error = None;
         card.progress.jump(0.0);
@@ -373,6 +413,9 @@ impl App {
         match event {
             Event::Catalog(result) => {
                 self.checking = false;
+                if result.is_err() {
+                    self.react(Mood::Error);
+                }
                 self.online = Some(result.map(|catalog| self.catalog = catalog));
                 self.menu = None;
                 self.survey();
@@ -393,9 +436,16 @@ impl App {
                 self.finish(&job);
                 self.survey();
                 self.done(job, file);
+                // One celebration when everything is ready, not one for each app.
+                if !self.busy() && !self.failed {
+                    self.cheer = true;
+                    self.react(Mood::Success);
+                }
             }
             Event::Failed(job, text) => {
                 self.finish(&job);
+                self.failed = true;
+                self.react(Mood::Error);
                 self.survey();
                 if let Some(id) = job.id() {
                     if id == apps::SELF_ID {
@@ -409,6 +459,64 @@ impl App {
                 self.say(t("Annullato", "Cancelled"));
             }
         }
+    }
+    fn react(&mut self, mood: Mood) {
+        if !self.minimized && self.motion() {
+            self.mascot.react(mood);
+        }
+    }
+    /// What the mascot has to show when no gesture is playing.
+    fn mood(&self) -> Mood {
+        if self.busy() {
+            Mood::Working
+        } else if self.checking {
+            Mood::Thinking
+        } else if self.demo.is_some() {
+            self.demo.unwrap_or(Mood::Idle)
+        } else if self.quiet >= DROWSY {
+            Mood::Sleeping
+        } else {
+            Mood::Idle
+        }
+    }
+    /// The mascot as it is now, or its pose for who prefers no animations.
+    fn figure(&self) -> Figure {
+        if self.motion() {
+            return self.mascot.look();
+        }
+        let failed =
+            matches!(self.online, Some(Err(_))) || self.cards.values().any(|c| c.error.is_some());
+        Figure::still(match self.mood() {
+            Mood::Idle | Mood::Sleeping if failed => Mood::Error,
+            Mood::Idle | Mood::Sleeping if self.cheer => Mood::Success,
+            Mood::Sleeping => Mood::Idle,
+            mood => mood,
+        })
+    }
+    /// Whether the mascot needs frames. Without the focus it only finishes what it is saying.
+    fn animated(&self) -> bool {
+        self.settings.mascot
+            && self.motion()
+            && !self.minimized
+            && !self.occluded
+            && (self.active || !self.mascot.resting())
+    }
+    fn try_out(&mut self, mood: Mood) {
+        self.demo = None;
+        self.quiet = 0.0;
+        if mood.once() && self.motion() {
+            self.mascot.react(mood);
+        } else if mood != Mood::Idle {
+            self.demo = Some(mood);
+        }
+    }
+    /// Someone is here.
+    fn stir(&mut self) {
+        if self.quiet >= DROWSY {
+            self.quiet = 0.0;
+            self.wake();
+        }
+        self.quiet = 0.0;
     }
     fn finish(&mut self, job: &Job) {
         if let Some(card) = job.id().and_then(|id| self.cards.get_mut(id)) {
@@ -477,6 +585,7 @@ impl App {
             Hit::Panel => {}
             Hit::Confirm => self.confirm(),
             Hit::Choice(choice) => self.choose(choice),
+            Hit::Try(mood) => self.try_out(mood),
         }
         self.wake();
     }
@@ -518,7 +627,14 @@ impl App {
             }
             Do::Open => {
                 if let Some(i) = self.card(&app.id).and_then(|c| c.installed.as_ref()) {
-                    self.later.push(Later::Open(i.folder.join(&app.exe)));
+                    if apps::may_open(&i.folder) {
+                        self.later.push(Later::Open(i.folder.join(&app.exe)));
+                    } else {
+                        self.say(t(
+                            "In questa prova non si apre: userebbe le tue impostazioni vere.",
+                            "It does not open in this preview: it would use your real settings.",
+                        ));
+                    }
                 }
             }
             Do::ShowZip => {
@@ -641,6 +757,12 @@ impl App {
             Choice::Animations => {
                 self.settings.animations = !self.settings.animations;
                 self.opening = scene::OPENING;
+                self.mascot.skip();
+            }
+            Choice::Mascot => {
+                self.settings.mascot = !self.settings.mascot;
+                self.mascot = Mascot::default();
+                self.demo = None;
             }
             Choice::Startup => match apps::start_with_windows(!self.starts) {
                 Ok(()) => self.starts = !self.starts,
@@ -704,7 +826,8 @@ impl App {
     }
     /// Something other than the sea is moving.
     fn lively(&self) -> bool {
-        self.opening < scene::OPENING
+        self.animated() && self.mascot.lively()
+            || self.opening < scene::OPENING
             || self.pulse.is_some()
             || self.fade.moving()
             || self.scroll.moving()
@@ -715,9 +838,13 @@ impl App {
     fn sea(&self) -> bool {
         self.motion() && self.active && !self.occluded
     }
+    fn moving(&self) -> bool {
+        !self.minimized && (self.lively() || self.sea() || self.animated())
+    }
     /// Draws once, and starts the frame timer if anything moves.
     fn wake(&mut self) {
-        if self.lively() || self.sea() {
+        self.mascot.set(self.mood());
+        if self.moving() {
             // The sea is slow: 30 frames a second are enough when it moves alone.
             let pace = if self.lively() { 10 } else { 33 };
             unsafe { SetTimer(self.hwnd, FRAME, pace, None) };
@@ -730,7 +857,7 @@ impl App {
         // After a pause the movement resumes from where it was.
         self.advance(dt.min(0.05));
         self.wake();
-        if !self.lively() && !self.sea() {
+        if !self.moving() {
             let _ = unsafe { KillTimer(self.hwnd, FRAME) };
         }
     }
@@ -738,6 +865,12 @@ impl App {
         self.opening = (self.opening + dt).min(scene::OPENING);
         if self.sea() || self.opening < scene::OPENING {
             self.time += dt;
+        }
+        if self.active {
+            self.quiet += dt;
+        }
+        if self.animated() {
+            self.mascot.advance(dt);
         }
         self.pulse = self.pulse.map(|age| age + dt).filter(|age| *age < 1.6);
         self.fade.step(dt, 280.0, 1.0);
@@ -1099,16 +1232,21 @@ unsafe fn handle(
         WM_TIMER if wparam.0 == SAY => {
             let _ = KillTimer(hwnd, SAY);
             app.message = None;
+            app.cheer = false;
             app.redraw();
         }
         NEWS => app.receive(),
         WM_SIZE => {
             if wparam.0 as u32 == SIZE_MINIMIZED {
-                app.active = false;
+                (app.active, app.minimized) = (false, true);
+                app.mascot.skip();
+                let _ = KillTimer(hwnd, FRAME);
                 return Some(LRESULT(0));
             }
+            app.minimized = false;
             app.maximized = wparam.0 as u32 == SIZE_MAXIMIZED;
             app.fit();
+            app.wake();
             if app.persist {
                 app.settings.maximized = app.maximized;
                 if !app.maximized {
@@ -1121,6 +1259,7 @@ unsafe fn handle(
         WM_ACTIVATE => {
             app.active = wparam.0 & 0xffff != 0;
             app.occluded = false;
+            app.quiet = 0.0;
             if app.active && app.persist {
                 app.look = Look::read();
                 app.system_motion = system_motion();
@@ -1177,14 +1316,32 @@ unsafe fn handle(
                 };
                 app.tracking = TrackMouseEvent(&mut track).is_ok();
             }
-            let (x, y) = logical(app, point(lparam));
+            // Windows also sends this message when something else moved.
+            let p = point(lparam);
+            if (p.x, p.y) != (app.pointer.x, app.pointer.y) {
+                app.stir();
+                let on = |app: &App, p| {
+                    let (x, y) = logical(app, p);
+                    app.settings.mascot
+                        && !app.modal()
+                        && mascot::covers(scene::home(app.width), x, y)
+                };
+                if on(app, p) && !on(app, app.pointer) {
+                    app.mascot.greet();
+                    app.wake();
+                }
+                app.pointer = p;
+            }
+            let (x, y) = logical(app, p);
             app.point_at(app.hit_at(x, y));
         }
         WM_MOUSELEAVE => {
             app.tracking = false;
+            app.pointer = POINT { x: -1, y: -1 };
             app.point_at(None);
         }
         WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+            app.stir();
             app.opening = scene::OPENING;
             app.keys = false;
             app.focus = None;
@@ -1206,6 +1363,7 @@ unsafe fn handle(
         }
         WM_CAPTURECHANGED => app.pressed = None,
         WM_MOUSEWHEEL => {
+            app.stir();
             let notches = (wparam.0 >> 16) as i16 as f32 / 120.0;
             // MK_CONTROL
             if wparam.0 & 8 != 0 {
@@ -1215,6 +1373,7 @@ unsafe fn handle(
             }
         }
         WM_KEYDOWN => {
+            app.stir();
             app.opening = scene::OPENING;
             app.key(VIRTUAL_KEY(wparam.0 as u16));
         }
@@ -1267,7 +1426,11 @@ unsafe fn create(settings: Settings, base: &str) -> windows::core::Result<Box<Re
         hIconSm: icon(SM_CXSMICON).unwrap_or_default(),
         ..Default::default()
     });
-    let title = wide(brand::NAME);
+    let title = wide(if brand::PREVIEW {
+        "Atoll (prova)"
+    } else {
+        brand::NAME
+    });
     let hwnd = CreateWindowExW(
         WINDOW_EX_STYLE(0),
         CLASS,
@@ -1357,7 +1520,7 @@ pub fn exit() {
 }
 pub fn run(base: String, remove: Option<&str>, updated: bool) -> windows::core::Result<()> {
     unsafe {
-        let mutex = crate::win::Handle(CreateMutexW(None, false, w!("Local\\Atoll.Singleton"))?);
+        let mutex = crate::win::Handle(CreateMutexW(None, false, SINGLETON)?);
         // After an update the previous copy is still closing.
         let wait = WaitForSingleObject(mutex.0, if updated { 10_000 } else { 0 });
         if wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED {

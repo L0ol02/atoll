@@ -56,6 +56,13 @@ pub enum Align {
     Left,
     Center,
 }
+/// A colour that changes along a line.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shade {
+    pub from: (f32, f32),
+    pub to: (f32, f32),
+    pub colors: (u32, u32),
+}
 fn color(argb: u32, opacity: f32) -> D2D1_COLOR_F {
     let part = |shift: u32| (argb >> shift & 255) as f32 / 255.0;
     D2D1_COLOR_F {
@@ -79,6 +86,8 @@ pub struct Painter {
     target: Option<ID2D1RenderTarget>,
     window: Option<ID2D1HwndRenderTarget>,
     brush: Option<ID2D1SolidColorBrush>,
+    /// The last shade used, kept because the mascot asks for the same one at every frame.
+    shade: RefCell<Option<(Shade, ID2D1LinearGradientBrush)>>,
     formats: RefCell<HashMap<Style, IDWriteTextFormat>>,
     widths: RefCell<HashMap<(String, u32, bool), f32>>,
     pictures: HashMap<String, Vec<u8>>,
@@ -112,6 +121,7 @@ impl Painter {
                 target: None,
                 window: None,
                 brush: None,
+                shade: RefCell::default(),
                 formats: RefCell::default(),
                 widths: RefCell::default(),
                 pictures: HashMap::new(),
@@ -169,6 +179,7 @@ impl Painter {
             self.brush = Some(target.CreateSolidColorBrush(&color(0, 1.0), None)?);
         }
         self.bitmaps.borrow_mut().clear();
+        self.shade.replace(None);
         self.target = Some(target);
         Ok(())
     }
@@ -259,6 +270,20 @@ impl Painter {
         };
         unsafe { self.target().SetTransform(&matrix) };
     }
+    /// Until `origin`, drawing is around `center`, enlarged and turned by `angle` degrees.
+    pub fn place(&mut self, center: (f32, f32), size: f32, angle: f32) {
+        let s = self.scale * size;
+        let (sin, cos) = angle.to_radians().sin_cos();
+        let matrix = Matrix3x2 {
+            M11: s * cos,
+            M12: s * sin,
+            M21: -s * sin,
+            M22: s * cos,
+            M31: center.0 * self.scale,
+            M32: center.1 * self.scale,
+        };
+        unsafe { self.target().SetTransform(&matrix) };
+    }
     pub fn fill(&self, r: Rect, radius: f32, argb: u32) {
         let shape = rounded(r, radius);
         unsafe { self.target().FillRoundedRectangle(&shape, self.ink(argb)) };
@@ -341,29 +366,129 @@ impl Painter {
         if n < 3 {
             return;
         }
+        let start = if closed {
+            middle(points[n - 1], points[0])
+        } else {
+            points[0]
+        };
+        let count = if closed { n } else { n - 1 };
+        self.trace(start, closed, self.ink(argb), width, |sink| {
+            for i in 0..count {
+                let (a, b) = (points[i], points[(i + 1) % n]);
+                let end = if !closed && i == count - 1 {
+                    b
+                } else {
+                    middle(a, b)
+                };
+                let part = D2D1_QUADRATIC_BEZIER_SEGMENT {
+                    point1: point(a),
+                    point2: point(end),
+                };
+                unsafe { sink.AddQuadraticBezier(&part) };
+            }
+        });
+    }
+    /// One bend from `a` to `c`, pulled towards `b`.
+    pub fn bend(&self, a: (f32, f32), b: (f32, f32), c: (f32, f32), argb: u32, width: f32) {
+        let bend = D2D1_QUADRATIC_BEZIER_SEGMENT {
+            point1: point(b),
+            point2: point(c),
+        };
+        self.trace(a, false, self.ink(argb), width, |sink| unsafe {
+            sink.AddQuadraticBezier(&bend)
+        });
+    }
+    /// Up to a quarter of an ellipse around the origin, clockwise between two angles, in a shade.
+    pub fn arc(&self, radii: (f32, f32), from: f32, to: f32, shade: &Shade, width: f32) {
+        let known = self.shade.borrow().as_ref().map(|k| k.0) == Some(*shade);
+        if !known {
+            let made = self.gradient(shade).ok().map(|brush| (*shade, brush));
+            self.shade.replace(made);
+        }
+        let at = |a: f32| (radii.0 * a.cos(), radii.1 * a.sin());
+        // One cubic curve follows a quarter of an ellipse within a few parts in ten thousand.
+        let pull = 4.0 / 3.0 * ((to - from) / 4.0).tan();
+        let lean = |a: f32, pull: f32| {
+            let (x, y) = at(a);
+            point((x - radii.0 * a.sin() * pull, y + radii.1 * a.cos() * pull))
+        };
+        let arc = D2D1_BEZIER_SEGMENT {
+            point1: lean(from, pull),
+            point2: lean(to, -pull),
+            point3: point(at(to)),
+        };
+        if let Some((_, brush)) = &*self.shade.borrow() {
+            unsafe { brush.SetOpacity(self.opacity) };
+            self.trace(at(from), false, brush, width, |sink| unsafe {
+                sink.AddBezier(&arc)
+            });
+        }
+    }
+    fn gradient(&self, shade: &Shade) -> Result<ID2D1LinearGradientBrush> {
+        let stop = |position, argb| D2D1_GRADIENT_STOP {
+            position,
+            color: color(argb, 1.0),
+        };
+        let stops = [stop(0.0, shade.colors.0), stop(1.0, shade.colors.1)];
+        let place = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES {
+            startPoint: point(shade.from),
+            endPoint: point(shade.to),
+        };
+        unsafe {
+            let target = self.target();
+            let stops = target.CreateGradientStopCollection(
+                &stops,
+                D2D1_GAMMA_2_2,
+                D2D1_EXTEND_MODE_CLAMP,
+            )?;
+            target.CreateLinearGradientBrush(&place, None, &stops)
+        }
+    }
+    /// A star with four points and hollow sides, around the origin.
+    pub fn star(&self, rx: f32, ry: f32, argb: u32) {
         let draw = || -> Result<()> {
             unsafe {
                 let path = self.factory.CreatePathGeometry()?;
                 let sink = path.Open()?;
-                let start = if closed {
-                    middle(points[n - 1], points[0])
-                } else {
-                    points[0]
-                };
-                sink.BeginFigure(point(start), D2D1_FIGURE_BEGIN_HOLLOW);
-                let count = if closed { n } else { n - 1 };
-                for i in 0..count {
-                    let (a, b) = (points[i], points[(i + 1) % n]);
-                    let end = if !closed && i == count - 1 {
-                        b
-                    } else {
-                        middle(a, b)
-                    };
+                sink.BeginFigure(point((0.0, -ry)), D2D1_FIGURE_BEGIN_FILLED);
+                for (x, y, side) in [
+                    (rx, 0.0, (2.0, -2.0)),
+                    (0.0, ry, (2.0, 2.0)),
+                    (-rx, 0.0, (-2.0, 2.0)),
+                    (0.0, -ry, (-2.0, -2.0)),
+                ] {
                     sink.AddQuadraticBezier(&D2D1_QUADRATIC_BEZIER_SEGMENT {
-                        point1: point(a),
-                        point2: point(end),
+                        point1: point(side),
+                        point2: point((x, y)),
                     });
                 }
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+                sink.Close()?;
+                self.target().FillGeometry(&path, self.ink(argb), None);
+                Ok(())
+            }
+        };
+        // As in `trace`.
+        let _ = draw();
+    }
+    /// Draws the outline that `add` describes, with round ends.
+    fn trace<B>(
+        &self,
+        start: (f32, f32),
+        closed: bool,
+        brush: &B,
+        width: f32,
+        add: impl Fn(&ID2D1GeometrySink),
+    ) where
+        B: Interface,
+    {
+        let draw = || -> Result<()> {
+            unsafe {
+                let brush = brush.cast::<ID2D1Brush>()?;
+                let path = self.factory.CreatePathGeometry()?;
+                let sink = path.Open()?;
+                sink.BeginFigure(point(start), D2D1_FIGURE_BEGIN_HOLLOW);
+                add(&sink);
                 sink.EndFigure(if closed {
                     D2D1_FIGURE_END_CLOSED
                 } else {
@@ -371,7 +496,7 @@ impl Painter {
                 });
                 sink.Close()?;
                 self.target()
-                    .DrawGeometry(&path, self.ink(argb), width, &self.round);
+                    .DrawGeometry(&path, &brush, width, &self.round);
                 Ok(())
             }
         };

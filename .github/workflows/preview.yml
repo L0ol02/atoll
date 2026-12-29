@@ -1,0 +1,45 @@
+# A copy to try, from branches still to be decided. It publishes nothing.
+name: Preview
+on:
+  push:
+    branches: ['feature/**']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint
+        run: cargo clippy --locked --all-targets --features preview -- -D warnings
+      - name: Test
+        run: cargo test --locked --features preview
+      - name: Build
+        run: cargo build --release --locked --features preview
+      - name: Pack
+        run: |
+          New-Item -ItemType Directory preview-out, pack | Out-Null
+          Copy-Item target\release\atoll.exe pack\Atoll.exe
+          Copy-Item preview\PROVA.txt pack
+          Compress-Archive pack\* Atoll-preview-win-x64.zip
+          Get-FileHash Atoll-preview-win-x64.zip, pack\Atoll.exe | Format-List
+      - name: Try it on the desktop
+        shell: powershell
+        run: scripts\preview-test.ps1 -Zip Atoll-preview-win-x64.zip
+      # Also in the log, for whoever cannot reach the storage of the artifacts.
+      - name: Print the package and the pictures
+        if: always()
+        run: |
+          $files = @(Get-Item Atoll-preview-win-x64.zip) + @(Get-ChildItem preview-out)
+          foreach ($file in $files) {
+            $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file.FullName))
+            Write-Output "FILE $($file.Name) BEGIN"
+            for ($k = 0; $k -lt $text.Length; $k += 8000) { Write-Output "FILE $($text.Substring($k, [Math]::Min(8000, $text.Length - $k)))" }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Atoll-preview-win-x64
+          path: |
+            Atoll-preview-win-x64.zip
+            preview-out

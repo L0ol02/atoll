@@ -1,0 +1,213 @@
+# Uses the preview ZIP as a person would, on a real desktop: opens it, points, clicks, resizes,
+# minimizes, installs, turns the mascot off, and measures it. Run it only on a disposable machine.
+param([Parameter(Mandatory)][string]$Zip, [string]$Pictures = 'preview-out')
+$ErrorActionPreference = 'Stop'
+if (-not $env:CI) { throw 'Run this only on a disposable machine.' }
+New-Item -ItemType Directory -Force $Pictures | Out-Null
+$Pictures = (Resolve-Path $Pictures).Path
+$place = Join-Path $env:RUNNER_TEMP 'clean folder'
+Expand-Archive $Zip $place
+$exe = "$place\Atoll.exe"
+$data = "$place\Atoll-prova-dati"
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace N -Name U -ReferencedAssemblies System.Drawing -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string name, string title);
+[DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref System.Drawing.Point point);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
+[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
+[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
+[DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, IntPtr extra);
+[DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint value, IntPtr on, uint flags);
+'@
+function Assert($what, $ok) {
+    if (-not $ok) { throw "FAILED: $what" }
+    Write-Host "ok  $what"
+}
+function Window { [N.U]::FindWindow('Atoll.Preview', [NullString]::Value) }
+function Spot($x, $y) {
+    $p = New-Object System.Drawing.Point $x, $y
+    $null = [N.U]::ClientToScreen((Window), [ref]$p)
+    $p
+}
+function Point-At($x, $y) { [System.Windows.Forms.Cursor]::Position = Spot $x $y }
+function Click($x, $y) {
+    Point-At $x $y
+    Start-Sleep -Milliseconds 60
+    [N.U]::mouse_event(2, 0, 0, 0, 0)
+    Start-Sleep -Milliseconds 40
+    [N.U]::mouse_event(4, 0, 0, 0, 0)
+}
+function Grab($x, $y, $w, $h) {
+    $image = New-Object System.Drawing.Bitmap $w, $h
+    $g = [System.Drawing.Graphics]::FromImage($image)
+    $g.CopyFromScreen((Spot $x $y), [System.Drawing.Point]::Empty, $image.Size)
+    $g.Dispose()
+    $image
+}
+function Shot($name) {
+    $image = Grab 0 0 980 660
+    $image.Save("$Pictures\$name.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
+    $image.Dispose()
+}
+function Open([string[]]$arguments) {
+    $p = if ($arguments) { Start-Process $exe $arguments -PassThru } else { Start-Process $exe -PassThru }
+    $null = $p.Handle
+    foreach ($i in 1..100) { if ((Window) -ne [IntPtr]::Zero) { break }; Start-Sleep -Milliseconds 50 }
+    $null = [N.U]::SetForegroundWindow((Window))
+    $p
+}
+function Close($p) {
+    $null = [N.U]::PostMessage((Window), 0x10, 0, 0)
+    Assert 'it closes' ($p.WaitForExit(8000) -and $p.ExitCode -eq 0)
+}
+# Everything outside the preview's folder that Atoll could touch.
+function Outside {
+    $files = "$env:APPDATA\Atoll", "$env:LOCALAPPDATA\Atoll", "$env:LOCALAPPDATA\Programs", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs" |
+        Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Recurse -File } | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" }
+    $keys = 'HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' |
+        ForEach-Object { cmd /c "reg query $_ /s 2>nul" }
+    ($files + $keys) -join "`n"
+}
+# A real Atoll is already there, with its own settings.
+New-Item -ItemType Directory -Force "$env:APPDATA\Atoll", "$env:LOCALAPPDATA\Programs\Atoll" | Out-Null
+'{"language":"en","mascot":false}' | Set-Content "$env:APPDATA\Atoll\settings.json"
+Copy-Item $exe "$env:LOCALAPPDATA\Programs\Atoll\Atoll.exe"
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Atoll'
+New-Item $key -Force | Out-Null
+Set-ItemProperty $key DisplayVersion '0.1.0'
+$before = Outside
+Assert 'animations turned on' ([N.U]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 0))
+
+# The names of the buttons are Italian from here on, whatever the machine speaks.
+New-Item -ItemType Directory $data | Out-Null
+'{"language":"it"}' | Set-Content "$data\settings.json"
+$chips = @{ Hover = 137; Thinking = 200; Working = 252; Success = 310; Error = 369; Sleeping = 419; Idle = 470 }
+
+# A short film of the first seconds and of every reaction.
+$p = Open
+$clock = [Diagnostics.Stopwatch]::StartNew()
+$plan = @(@(3.5, 'Hover'), @(6, 'Thinking'), @(9.5, 'Working'), @(13, 'Success'), @(15.8, 'Error'), @(18.2, 'Sleeping'), @(22, 'Idle'))
+$step = 0
+$n = 0
+while ($clock.Elapsed.TotalSeconds -lt 24) {
+    if ($step -lt $plan.Count -and $clock.Elapsed.TotalSeconds -ge $plan[$step][0]) {
+        Click $chips[$plan[$step][1]] 25
+        $step++
+    }
+    $image = Grab 0 0 980 660
+    $small = New-Object System.Drawing.Bitmap $image, 735, 495
+    $small.Save(("$Pictures\film-{0:000}-{1:00000}.jpg" -f $n, $clock.ElapsedMilliseconds), [System.Drawing.Imaging.ImageFormat]::Jpeg)
+    $image.Dispose(); $small.Dispose()
+    $n++
+    Start-Sleep -Milliseconds 40
+}
+Write-Host "film: $n pictures"
+Start-Sleep 1
+Point-At 812 122
+Start-Sleep -Milliseconds 700
+Shot 'pointer'
+Point-At 500 640
+
+# Main function, for real: download, check and unpack WinReef, inside the preview's folder.
+Start-Sleep 2
+Click 520 360
+Start-Sleep -Milliseconds 250
+Shot 'installing'
+foreach ($i in 1..60) { if (Test-Path "$data\Programs\WinReef\.atoll-version") { break }; Start-Sleep -Milliseconds 250 }
+Start-Sleep -Milliseconds 700
+Shot 'installed'
+Assert 'WinReef is in the folder of the preview' (Test-Path "$data\Programs\WinReef\WinReef.exe")
+
+# Sizes, and minimized.
+foreach ($size in @(860, 560), @(1010, 740)) {
+    $null = [N.U]::SetWindowPos((Window), 0, 0, 0, $size[0], $size[1], 0x14)
+    Start-Sleep 1
+    Shot "size-$($size[0])"
+}
+$null = [N.U]::SetWindowPos((Window), 0, 10, 10, 980, 660, 0x14)
+$null = [N.U]::ShowWindow((Window), 3); Start-Sleep 1; Shot 'maximized'
+$null = [N.U]::ShowWindow((Window), 9); Start-Sleep 1
+Assert 'it answers after resizing' $p.Responding
+Click $chips.Success 25
+$null = [N.U]::ShowWindow((Window), 6); Start-Sleep 2
+$null = [N.U]::ShowWindow((Window), 9); Start-Sleep 1
+Shot 'restored'
+Close $p
+
+# An error with a real cause: a catalogue that promises another file.
+$bad = Get-Content "$PSScriptRoot\..\catalog.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$reef = $bad.apps | Where-Object id -eq 'winreef'
+$reef.version = '9.9.9'
+$reef.portable.sha256 = '0' * 64
+$reef.portable.url = "https://raw.githubusercontent.com/L0ol02/atoll/main/$($reef.portable.url)" -replace 'main/https.*?main/', 'main/'
+$bad | ConvertTo-Json -Depth 8 | Set-Content "$env:RUNNER_TEMP\bad.json" -Encoding UTF8
+$p = Open @('--catalog', "`"$env:RUNNER_TEMP\bad.json`"")
+Start-Sleep 3
+Click 530 360
+Start-Sleep -Milliseconds 1700
+Shot 'failed'
+Start-Sleep 3
+Shot 'after-failure'
+Assert 'the version already there stays' ((Get-Content "$data\Programs\WinReef\.atoll-version") -eq '0.4.0')
+
+# Turned off with the switch, and still off after opening again.
+Click 852 26
+Start-Sleep 1
+Shot 'settings'
+Click 685 408
+Start-Sleep -Milliseconds 500
+Assert 'the switch is saved' (-not (Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).mascot)
+Close $p
+$p = Open
+Start-Sleep 3
+Shot 'off-after-restart'
+Close $p
+# Without Windows' animations it stands still.
+$null = [N.U]::SystemParametersInfo(0x1043, 0, [IntPtr]0, 0)
+'{"language":"it"}' | Set-Content "$data\settings.json"
+$p = Open
+Start-Sleep 2
+$hash = { $i = Grab 700 40 240 160; $m = New-Object IO.MemoryStream; $i.Save($m, [System.Drawing.Imaging.ImageFormat]::Bmp); $i.Dispose(); [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($m.ToArray())) }
+$one = & $hash; Start-Sleep 1
+Assert 'still without Windows animations' ($one -eq (& $hash))
+Shot 'still'
+Close $p
+$null = [N.U]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 0)
+# Atoll has one look, whatever Windows' theme.
+foreach ($light in 0, 1) {
+    $theme = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+    Set-ItemProperty $theme AppsUseLightTheme $light -Type DWord
+    $p = Open; Start-Sleep 3; Shot "theme-light-$light"; Close $p
+}
+Assert 'nothing changed outside the folder of the preview' ($before -eq (Outside))
+
+# The same machine and window, 30 seconds each.
+Write-Host ("exe: {0} bytes; {1}, {2} logical processors" -f (Get-Item $exe).Length, (Get-CimInstance Win32_Processor | Select-Object -First 1).Name, $env:NUMBER_OF_PROCESSORS)
+function Measure-Atoll($name, $p) {
+    $p.Refresh(); $cpu = $p.TotalProcessorTime.TotalSeconds; $clock = [Diagnostics.Stopwatch]::StartNew()
+    Start-Sleep 30
+    $p.Refresh(); $used = ($p.TotalProcessorTime.TotalSeconds - $cpu) / $clock.Elapsed.TotalSeconds * 100
+    Write-Host ("measure {0}: {1:N2}% of one processor, {2:N1} MB private, {3:N1} MB working set" -f $name, $used, ($p.PrivateMemorySize64 / 1MB), ($p.WorkingSet64 / 1MB))
+}
+foreach ($on in $true, $false) {
+    @{ language = 'it'; mascot = $on } | ConvertTo-Json | Set-Content "$data\settings.json"
+    $p = Open
+    Start-Sleep 4
+    Point-At 500 640
+    Measure-Atoll "mascot=$on in front" $p
+    if ($on) {
+        $seen = @{}; $frames = 0; $clock = [Diagnostics.Stopwatch]::StartNew()
+        while ($clock.Elapsed.TotalSeconds -lt 5) { $seen[(& $hash)] = 1; $frames++ }
+        Write-Host ("measure idle frames: {0:N1} a second seen, {1:N1} looked at" -f ($seen.Count / 5), ($frames / 5))
+        Click $chips.Working 25
+        Measure-Atoll "mascot=$on working" $p
+    }
+    $null = [N.U]::ShowWindow((Window), 6)
+    Start-Sleep 1
+    Measure-Atoll "mascot=$on minimized" $p
+    $null = [N.U]::ShowWindow((Window), 9)
+    Start-Sleep 1
+    Close $p
+}
+Write-Host 'PREVIEW TEST PASSED'

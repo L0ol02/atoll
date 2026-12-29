@@ -5,6 +5,7 @@ mod catalog;
 #[cfg(windows)]
 mod command;
 mod i18n;
+mod mascot;
 mod motion;
 mod package;
 #[cfg(windows)]

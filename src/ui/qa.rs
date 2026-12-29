@@ -46,6 +46,43 @@ fn shot(
     drop(picture);
     Ok(())
 }
+/// The mascot at chosen instants: a row for its start and one for each state.
+fn sheet(app: &mut App, folder: &Path) -> Result<(), String> {
+    const SIDE: f32 = 256.0;
+    const TIMES: [f32; 5] = [0.1, 0.25, 0.42, 0.65, 0.85];
+    let rows = Mood::ALL.len() as f32 + 1.0;
+    let (w, h) = (SIDE * TIMES.len() as f32, SIDE * rows);
+    let p = &mut app.painter;
+    let picture = p
+        .attach_picture(w as u32, h as u32)
+        .map_err(|e| e.message())?;
+    p.scale = 1.0;
+    p.begin();
+    for (row, state) in [None].into_iter().chain(Mood::ALL.map(Some)).enumerate() {
+        for (column, share) in TIMES.into_iter().enumerate() {
+            let mut m = Mascot::default();
+            let run = |m: &mut Mascot, seconds: f32| {
+                (0..(seconds * 100.0).round() as usize).for_each(|_| m.advance(0.01));
+            };
+            match state {
+                None => run(&mut m, share * crate::mascot::START),
+                Some(state) => {
+                    run(&mut m, crate::mascot::START);
+                    if state.once() {
+                        m.react(state);
+                    } else {
+                        m.set(state);
+                    }
+                    run(&mut m, share * state.length());
+                }
+            }
+            let center = ((column as f32 + 0.5) * SIDE, (row as f32 + 0.5) * SIDE);
+            mascot::draw(p, &m.look(), center, SIDE);
+        }
+    }
+    p.end();
+    Painter::save(&picture, &folder.join("mascot.bmp"))
+}
 pub fn render(folder: &Path) -> Result<(), String> {
     std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     let cell = unsafe {
@@ -59,6 +96,8 @@ pub fn render(folder: &Path) -> Result<(), String> {
     sample(app, [None, None]);
     for ms in [120u32, 220, 290, 400, 520, 700, 850, 1000] {
         (app.opening, app.time) = (ms as f32 / 1000.0, ms as f32 / 1000.0);
+        app.mascot = Mascot::default();
+        app.mascot.advance(app.opening);
         let picture = app
             .painter
             .attach_picture(980, 660)
@@ -68,8 +107,10 @@ pub fn render(folder: &Path) -> Result<(), String> {
         app.painter.end();
         Painter::save(&picture, &folder.join(format!("opening-{ms:04}.bmp")))?;
     }
+    sheet(app, folder)?;
     app.opening = scene::OPENING;
     app.time = 40.0;
+    app.mascot.skip();
     let latest: Vec<String> = app.catalog.apps.iter().map(|a| a.version.clone()).collect();
     let latest = [Some(latest[0].as_str()), Some(latest[1].as_str())];
     for english in [false, true] {
@@ -120,6 +161,22 @@ pub fn render(folder: &Path) -> Result<(), String> {
         shot(app, folder, &name("remove"), size, 1.0)?;
         app.ask = None;
     }
+    // Without animations each state is a still pose; without the mascot the plain reef is back.
+    app.system_motion = false;
+    for state in Mood::ALL {
+        app.demo = Some(state);
+        shot(
+            app,
+            folder,
+            &format!("still-{state:?}").to_lowercase(),
+            size,
+            1.0,
+        )?;
+    }
+    (app.system_motion, app.demo) = (true, None);
+    app.settings.mascot = false;
+    shot(app, folder, "no-mascot", size, 1.0)?;
+    app.settings.mascot = true;
     // The versions of an app, and one picked that is older than the one installed.
     for english in [false, true] {
         i18n::set_english(english);
