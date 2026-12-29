@@ -112,7 +112,7 @@
     {
       "id": "winlense",
       "name": "WinLense",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "about": {
         "it": "Controlla quanto sono sicure le app installate: confronta le versioni con le falle note e dice che cosa aggiornare.",
         "en": "Checks how safe your installed apps are: compares their versions with the known flaws and says what to update."
@@ -124,10 +124,20 @@
       },
       "run": "WinLense",
       "portable": {
-        "url": "packages/winlense/WinLense-0.1.0-portable.zip",
-        "size": 4394144,
-        "sha256": "8e504605a60e84ea94f0fe54a71a444fb5cb7c90ee82a26148454a21ddd8070d"
-      }
+        "url": "packages/winlense/WinLense-0.2.0-portable.zip",
+        "size": 4396993,
+        "sha256": "00775f37d45a7f48412f9fa3350aef1ce764698f28ad98cc20062a2485172b43"
+      },
+      "older": [
+        {
+          "version": "0.1.0",
+          "portable": {
+            "url": "packages/winlense/WinLense-0.1.0-portable.zip",
+            "size": 4394144,
+            "sha256": "8e504605a60e84ea94f0fe54a71a444fb5cb7c90ee82a26148454a21ddd8070d"
+          }
+        }
+      ]
     },
     {
       "id": "winshears",

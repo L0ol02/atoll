@@ -180,6 +180,12 @@ Assert "back to WinIsland $old" ((Atoll @('--catalog', $ours, '--install', 'wini
 Assert 'the older version is installed and remembered' ((Get-ItemPropertyValue "$keys\{092F542C-8D43-4E49-B6A8-69A03702070D}_is1" DisplayVersion) -eq $old -and (& $kept) -eq $old)
 Assert 'an unknown version is refused' ((Atoll @('--catalog', $ours, '--install', 'winisland', '--version', '9.9')) -eq 1)
 Assert 'and forward again' ((Atoll @('--catalog', $ours, '--install', 'winisland')) -eq 0 -and -not (& $kept))
+function Picture($name) {
+    $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+    [System.Drawing.Graphics]::FromImage($image).CopyFromScreen(0, 0, 0, 0, $image.Size)
+    $image.Save((Join-Path (Resolve-Path $Pictures) "$name.jpg"), [System.Drawing.Imaging.ImageFormat]::Jpeg)
+}
 # Every other app: the version before the latest is installed and opened, updated while it is open,
 # opened again by Atoll, then closed and removed.
 $list = (Get-Content $ours -Raw -Encoding UTF8 | ConvertFrom-Json).apps | Where-Object id -ne 'winisland'
@@ -192,10 +198,12 @@ foreach ($app in $list) {
     Start-Process "$folder\$($app.exe)"
     Start-Sleep 5
     Assert "$($app.name) $first opens" ((& $open).Count -gt 0)
+    Picture "app-$($app.id)-$first"
     if ($first -ne $app.version) {
         Assert "update $($app.id) to $($app.version)" ((Atoll @('--catalog', $ours, '--install', $app.id)) -eq 0 -and (& $shown) -eq $app.version)
         Start-Sleep 5
         Assert "$($app.name) $($app.version) opens again" ((& $open).Count -gt 0)
+        Picture "app-$($app.id)-$($app.version)"
     }
     Assert "remove $($app.id)" ((Atoll @('--catalog', $ours, '--remove', $app.id)) -eq 0)
     Assert "$($app.name) was closed" ((& $open).Count -eq 0)
