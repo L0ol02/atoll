@@ -14,6 +14,7 @@ Add-Type -Namespace N -Name U -ReferencedAssemblies System.Drawing -MemberDefini
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string name, string title);
 [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr window, ref System.Drawing.Point point);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int how);
 [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
 [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
@@ -182,11 +183,14 @@ foreach ($light in 0, 1) {
     Set-ItemProperty $theme AppsUseLightTheme $light -Type DWord
     $p = Open; Start-Sleep 3; Shot "theme-light-$light"; Close $p
 }
-Assert 'nothing changed outside the folder of the preview' ($before -eq (Outside))
+$after = Outside
+if ($before -ne $after) { Compare-Object ($before -split "`r?`n") ($after -split "`r?`n") | ForEach-Object { Write-Host "changed $($_.SideIndicator) $($_.InputObject)" } }
+$changed = $before -ne $after
 
 # The same machine and window, 30 seconds each.
 Write-Host ("exe: {0} bytes; {1}, {2} logical processors" -f (Get-Item $exe).Length, (Get-CimInstance Win32_Processor | Select-Object -First 1).Name, $env:NUMBER_OF_PROCESSORS)
 function Measure-Atoll($name, $p) {
+    Write-Host "    in front: $([N.U]::GetForegroundWindow() -eq (Window))"
     $p.Refresh(); $cpu = $p.TotalProcessorTime.TotalSeconds; $clock = [Diagnostics.Stopwatch]::StartNew()
     Start-Sleep 30
     $p.Refresh(); $used = ($p.TotalProcessorTime.TotalSeconds - $cpu) / $clock.Elapsed.TotalSeconds * 100
@@ -212,4 +216,5 @@ foreach ($on in $true, $false) {
     Start-Sleep 1
     Close $p
 }
+Assert 'nothing changed outside the folder of the preview' (-not $changed)
 Write-Host 'PREVIEW TEST PASSED'
