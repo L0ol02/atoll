@@ -21,6 +21,27 @@ Add-Type -Namespace N -Name U -ReferencedAssemblies System.Drawing -MemberDefini
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint data, IntPtr extra);
 [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint action, uint value, IntPtr on, uint flags);
 '@
+# Counts the different pictures on an area of the screen: PowerShell alone is too slow for it.
+Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+using System; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging; using System.Runtime.InteropServices;
+public static class Eye {
+    public static string Watch(Point at, int w, int h, double seconds) {
+        int looked = 0, seen = 0; int[] last = new int[w * h], now = new int[w * h];
+        using (var image = new Bitmap(w, h, PixelFormat.Format32bppArgb)) using (var g = Graphics.FromImage(image)) {
+            var clock = Stopwatch.StartNew();
+            while (clock.Elapsed.TotalSeconds < seconds) {
+                g.CopyFromScreen(at, Point.Empty, image.Size);
+                var bits = image.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                Marshal.Copy(bits.Scan0, now, 0, now.Length); image.UnlockBits(bits);
+                bool same = true; for (int i = 0; i < now.Length && same; i++) same = now[i] == last[i];
+                if (!same) { seen++; var t = last; last = now; now = t; }
+                looked++;
+            }
+        }
+        return string.Format("{0:N1} frames a second seen, {1:N1} looked at", seen / seconds, looked / seconds);
+    }
+}
+'@
 function Assert($what, $ok) {
     if (-not $ok) { throw "FAILED: $what" }
     Write-Host "ok  $what"
@@ -203,9 +224,10 @@ foreach ($on in $true, $false) {
     Point-At 500 640
     Measure-Atoll "mascot=$on in front" $p
     if ($on) {
-        $seen = @{}; $frames = 0; $clock = [Diagnostics.Stopwatch]::StartNew()
-        while ($clock.Elapsed.TotalSeconds -lt 5) { $seen[(& $hash)] = 1; $frames++ }
-        Write-Host ("measure idle frames: {0:N1} a second seen, {1:N1} looked at" -f ($seen.Count / 5), ($frames / 5))
+        Write-Host "measure idle: $([Eye]::Watch((Spot 772 92), 80, 60, 5))"
+        Click $chips.Success 25
+        Start-Sleep -Milliseconds 150
+        Write-Host "measure gesture: $([Eye]::Watch((Spot 772 92), 80, 60, 1.6))"
         Click $chips.Working 25
         Measure-Atoll "mascot=$on working" $p
     }
@@ -218,3 +240,5 @@ foreach ($on in $true, $false) {
 }
 Assert 'nothing changed outside the folder of the preview' (-not $changed)
 Write-Host 'PREVIEW TEST PASSED'
+# The last question to `reg` leaves its own exit code behind.
+exit 0
