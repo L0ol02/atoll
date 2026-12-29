@@ -147,8 +147,8 @@ Assert 'the news move on' (-not (Alike $one $two))
 Point-At 420 300; Start-Sleep 2
 $one = Title; Shot 'news-held'; Start-Sleep 8; $two = Title
 Assert 'and wait while the pointer is on them' (Alike $one $two)
-foreach ($n in 1, 2, 3, 0) { Click (892 + 16 * $n) 294; Start-Sleep -Milliseconds 1900; Shot "news-$n" }
-Assert 'the pictures are kept' (@(Get-ChildItem "$data\cache\news" -Filter *.png).Count -eq 4)
+foreach ($n in 1, 2, 3, 4, 5, 0) { Click (860 + 16 * $n) 294; Start-Sleep -Milliseconds 1900; Shot "news-$n" }
+Assert 'the pictures are kept' (@(Get-ChildItem "$data\cache\news" -Filter *.png).Count -eq 5)
 Click (892 + 48) 294; Start-Sleep 1
 Click 905 260
 foreach ($i in 1..60) { if (Test-Path "$data\Programs\WinShears\.atoll-version") { break }; Start-Sleep -Milliseconds 250 }

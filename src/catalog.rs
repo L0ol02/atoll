@@ -210,7 +210,8 @@ impl Catalog {
     /// What to tell when Atoll opens, about apps that are still in the list.
     pub fn news(&self) -> Option<News> {
         let mut news = News::parse(self.news.clone())?;
-        news.slides.retain(|slide| self.app(&slide.app).is_some());
+        news.slides
+            .retain(|slide| slide.app.is_empty() || self.app(&slide.app).is_some());
         (!news.slides.is_empty()).then_some(news)
     }
     pub fn app(&self, id: &str) -> Option<&App> {

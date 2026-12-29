@@ -51,12 +51,11 @@ This copies the files to [`packages`](packages) and updates the catalogue. Commi
 
 ## Tell what is new
 
-`news` in the catalogue fills the banner under the headline: one slide for each app, which moves on every six seconds. It needs no new Atoll. Give it a new `id` each time, because who closes the banner sees it again only when the `id` changes. Then run `python scripts/news.py`, which checks it and writes the size and SHA-256 of the pictures. Without `news` there is no banner.
+`news` in the catalogue fills the banner under the headline: slides about the suite or one app, which move on every six seconds. It needs no new Atoll. Give it a new `id` each time, because who closes the banner sees it again only when the `id` changes. Then run `python scripts/news.py`, which checks it and writes the size and SHA-256 of the pictures. Without `news` there is no banner.
 
 | Field | Meaning |
 |---|---|
-| `about` | The line above every title |
-| `slides` | `app`, `title`, `text` and `color`, the light behind the picture |
+| `slides` | `about`, the line above the title, `title`, `text` and `color`, the light behind the picture. `app` adds the button of that app, and its icon if there is no picture |
 | `picture` | Optional PNG in [`news`](news), up to 1 MB, with square frames in rows: `columns`, `frames`, `fps`. After the last frame it swings between that and `back_to`. One frame is a still picture |
 
 ## Publish a new Atoll

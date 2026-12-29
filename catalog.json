@@ -168,21 +168,61 @@
     }
   ],
   "news": {
-    "id": "2026-12-mascots",
-    "about": {
-      "it": "Novità: sono arrivate le mascotte",
-      "en": "New: the mascots are here"
-    },
+    "id": "2026-12-identity",
     "slides": [
       {
-        "app": "winreef",
+        "about": {
+          "it": "Novità",
+          "en": "New"
+        },
         "title": {
-          "it": "WinReef ha un corallo",
-          "en": "WinReef has a coral"
+          "it": "Una suite con più carattere",
+          "en": "A suite with more character"
         },
         "text": {
-          "it": "Cresce quando apri l'app, ondeggia e pensa con te quando chiedi perché il PC è lento.",
-          "en": "It grows when you open the app, sways, and thinks along when you ask why the PC is slow."
+          "it": "Abbiamo dato un po' di identità alla suite di applicazioni.",
+          "en": "We gave the suite of apps a bit of an identity of its own."
+        },
+        "color": "2FD9C0",
+        "picture": {
+          "url": "news/suite.png",
+          "size": 229328,
+          "sha256": "6cb3eaeabe4e2330390ed7f9e0f4567c5969bdae8205f5e13a7b6578755b2eea",
+          "columns": 10,
+          "frames": 90,
+          "fps": 15,
+          "back_to": 23
+        }
+      },
+      {
+        "app": "winisland",
+        "about": {
+          "it": "Isola sul desktop",
+          "en": "Island on the desktop"
+        },
+        "title": {
+          "it": "WinIsland",
+          "en": "WinIsland"
+        },
+        "text": {
+          "it": "Musica, volume, timer e file sempre a portata di mano.",
+          "en": "Music, volume, a timer and files, always at hand."
+        },
+        "color": "8FB8FF"
+      },
+      {
+        "app": "winreef",
+        "about": {
+          "it": "Monitor del PC",
+          "en": "PC monitor"
+        },
+        "title": {
+          "it": "WinReef",
+          "en": "WinReef"
+        },
+        "text": {
+          "it": "Che cosa sta usando il tuo PC, adesso e nei momenti passati.",
+          "en": "What is using your PC, now and in past moments."
         },
         "color": "FF645D",
         "picture": {
@@ -197,13 +237,17 @@
       },
       {
         "app": "winboard",
+        "about": {
+          "it": "Lavagna",
+          "en": "Whiteboard"
+        },
         "title": {
-          "it": "WinBoard ha due nodi che si cercano",
-          "en": "WinBoard has two nodes that find each other"
+          "it": "WinBoard",
+          "en": "WinBoard"
         },
         "text": {
-          "it": "Si collegano all'apertura e restano accanto al titolo, mai sopra i tuoi disegni.",
-          "en": "They connect when you open the app and stay beside the title, never over your drawings."
+          "it": "Diagrammi, note e disegni, da solo o dal vivo con un amico.",
+          "en": "Diagrams, notes and drawings, alone or live with a friend."
         },
         "color": "F8A52D",
         "picture": {
@@ -218,13 +262,17 @@
       },
       {
         "app": "winlense",
+        "about": {
+          "it": "Sicurezza",
+          "en": "Security"
+        },
         "title": {
-          "it": "WinLense ha una lente curiosa",
-          "en": "WinLense has a curious lens"
+          "it": "WinLense",
+          "en": "WinLense"
         },
         "text": {
-          "it": "Esplora, mette a fuoco e ti accompagna mentre controlla le app installate.",
-          "en": "It explores, focuses, and keeps you company while it checks your installed apps."
+          "it": "Trova le app con falle note e dice che cosa aggiornare.",
+          "en": "Finds apps with known flaws and says what to update."
         },
         "color": "9260FF",
         "picture": {
@@ -239,13 +287,17 @@
       },
       {
         "app": "winshears",
+        "about": {
+          "it": "Spazio su disco",
+          "en": "Disk space"
+        },
         "title": {
-          "it": "WinShears ha un paio di cesoie",
-          "en": "WinShears has a pair of shears"
+          "it": "WinShears",
+          "en": "WinShears"
         },
         "text": {
-          "it": "È l'ultima arrivata: mostra che cosa occupa spazio e quanto è sicuro eliminarlo.",
-          "en": "The newest app: it shows what takes up space and how safe each thing is to delete."
+          "it": "Che cosa occupa spazio e quanto è sicuro eliminarlo.",
+          "en": "What takes up space and how safe it is to delete."
         },
         "color": "95CE31",
         "picture": {

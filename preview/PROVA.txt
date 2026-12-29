@@ -7,7 +7,7 @@ il file non ha una firma digitale. Puoi tenere aperto anche il tuo Atoll normale
 
 COSA PROVARE IN DUE MINUTI
 1. Aspetta l'apertura: sotto il titolo si apre il banner delle novità.
-2. Guardalo scorrere: una scheda per app, circa sei secondi ciascuna.
+2. Guardalo scorrere: prima la novità, poi una scheda per app.
 3. Tieni il puntatore sul banner: si ferma, così puoi leggere.
 4. Usa i pallini per passare da una scheda all'altra.
 5. Premi Installa nel banner: il download è vero, ma l'app finisce solo nella

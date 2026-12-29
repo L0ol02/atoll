@@ -1,5 +1,5 @@
-//! What is new in the suite, from the catalogue: one slide for each app, in a banner that moves on
-//! by itself. No Windows code, so it is tested everywhere.
+//! What is new in the suite, from the catalogue: slides about the suite and its apps, in a banner
+//! that moves on by itself. No Windows code, so it is tested everywhere.
 use crate::{
     catalog::{Package, Words},
     motion::Spring,
@@ -15,14 +15,15 @@ const MAX_PICTURE: u64 = 1024 * 1024;
 pub struct News {
     /// Changes with the content: closing the banner hides only this one.
     pub id: String,
-    /// The line above every title.
-    pub about: Words,
     pub slides: Vec<Slide>,
 }
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Slide {
-    /// `id` of an app in the catalogue.
+    /// `id` of an app in the catalogue. Empty when the slide is about the whole suite.
+    #[serde(default)]
     pub app: String,
+    /// The line above the title.
+    pub about: Words,
     pub title: Words,
     pub text: Words,
     /// `RRGGBB`, for the light behind the picture.
@@ -167,17 +168,14 @@ mod tests {
     #[test]
     fn unreadable_news_are_left_out() {
         let words = json!({"it": "a", "en": "b"});
-        let slide = json!({"app": "x", "title": words, "text": words, "color": "ff0010",
+        let slide = json!({"app": "x", "about": words, "title": words, "text": words, "color": "ff0010",
             "picture": {"url": "a.png", "size": 9, "sha256": "bad"}});
-        let news = json!({"id": "1", "about": words, "slides": [slide]});
+        let news = json!({"id": "1", "slides": [slide]});
         let read = News::parse(news.clone()).unwrap();
         assert_eq!(read.slides[0].picture, None);
         assert_eq!(read.slides[0].tint(), Some(0xff0010));
         assert_eq!(News::parse(json!({"id": "1"})), None);
-        assert_eq!(
-            News::parse(json!({"id": "", "about": words, "slides": [slide]})),
-            None
-        );
+        assert_eq!(News::parse(json!({"id": "", "slides": [slide]})), None);
         assert_eq!(News::parse(json!([1, 2])), None);
     }
     #[test]

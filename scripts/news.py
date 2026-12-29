@@ -18,7 +18,7 @@ def main():
     news = catalog["news"]
     known = {app["id"] for app in catalog["apps"]}
     for slide in news["slides"]:
-        if slide["app"] not in known:
+        if slide.get("app", "") not in known | {""}:
             raise SystemExit(f"{slide['app']} is not in the catalogue")
         if picture := slide.get("picture"):
             data = (ROOT / picture["url"]).read_bytes()

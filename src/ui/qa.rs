@@ -192,8 +192,8 @@ pub fn render(folder: &Path) -> Result<(), String> {
     // The news, still and while a slide gives way to the next.
     let news = app.catalog.news().ok_or("no news")?;
     for slide in &news.slides {
-        let file = format!("news/{}.png", slide.app);
-        if let Ok(png) = std::fs::read(file) {
+        let file = slide.picture.as_ref().map(|p| &p.package.url);
+        if let Some(Ok(png)) = file.map(std::fs::read) {
             app.painter.picture(&view::news_key(&slide.app), &png);
         }
     }

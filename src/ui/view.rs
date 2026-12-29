@@ -453,7 +453,7 @@ fn slide(app: &App, news: &News, index: usize, time: f32, r: Rect) {
     let width = r.right() - x - 150.0;
     let line = |y: f32, h: f32| rect(x, r.y + y, width, h);
     let accent = app.accent();
-    let about = t(&news.about.it, &news.about.en);
+    let about = t(&slide.about.it, &slide.about.en);
     p.text(about, line(13.0, 16.0), 10, true, accent, Align::Left);
     let title = t(&slide.title.it, &slide.title.en);
     p.text(title, line(29.0, 24.0), 15, true, WHITE, Align::Left);
