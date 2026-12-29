@@ -82,7 +82,7 @@ Assert 'animations turned on' ([N.U]::SystemParametersInfo(0x1043, 0, [IntPtr]1,
 # The names of the buttons are Italian from here on, whatever the machine speaks.
 New-Item -ItemType Directory $data | Out-Null
 '{"language":"it"}' | Set-Content "$data\settings.json"
-$chips = @{ Hover = 137; Thinking = 200; Working = 252; Success = 310; Error = 369; Sleeping = 419; Idle = 470 }
+$chips = @{ Hover = 143; Thinking = 207; Working = 262; Success = 324; Error = 384; Sleeping = 441; Idle = 501 }
 
 # A short film of the first seconds and of every reaction.
 $p = Open
@@ -140,19 +140,21 @@ $bad = Get-Content "$PSScriptRoot\..\catalog.json" -Raw -Encoding UTF8 | Convert
 $reef = $bad.apps | Where-Object id -eq 'winreef'
 $reef.version = '9.9.9'
 $reef.portable.sha256 = '0' * 64
-$reef.portable.url = "https://raw.githubusercontent.com/L0ol02/atoll/main/$($reef.portable.url)" -replace 'main/https.*?main/', 'main/'
-$bad | ConvertTo-Json -Depth 8 | Set-Content "$env:RUNNER_TEMP\bad.json" -Encoding UTF8
+$reef.portable.url = "https://raw.githubusercontent.com/L0ol02/atoll/main/$($reef.portable.url)"
+# Without the mark that Windows PowerShell puts at the start of UTF-8 files.
+[IO.File]::WriteAllText("$env:RUNNER_TEMP\bad.json", ($bad | ConvertTo-Json -Depth 8))
 $p = Open @('--catalog', "`"$env:RUNNER_TEMP\bad.json`"")
 Start-Sleep 3
 Click 530 360
 Start-Sleep -Milliseconds 1700
 Shot 'failed'
+Assert 'it is still in front' (-not (Get-Process WinReef -ErrorAction SilentlyContinue))
 Start-Sleep 3
 Shot 'after-failure'
 Assert 'the version already there stays' ((Get-Content "$data\Programs\WinReef\.atoll-version") -eq '0.4.0')
 
 # Turned off with the switch, and still off after opening again.
-Click 852 26
+Click 841 26
 Start-Sleep 1
 Shot 'settings'
 Click 685 408
