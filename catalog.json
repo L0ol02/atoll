@@ -75,7 +75,7 @@
     {
       "id": "winboard",
       "name": "WinBoard",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "about": {
         "it": "Una lavagna per diagrammi e idee, da solo o dal vivo con un amico: forme, grafici, note e disegno a mano.",
         "en": "A board for diagrams and ideas, alone or live with a friend: shapes, charts, notes and drawing by hand."
@@ -86,11 +86,19 @@
         "argument": "--exit"
       },
       "portable": {
-        "url": "packages/winboard/WinBoard-0.4.0-portable.zip",
-        "size": 3961120,
-        "sha256": "a136db85c41b76e5ca7a94d799f91b0bcb246c8c70805bc46c1a004d58d169fa"
+        "url": "packages/winboard/WinBoard-0.5.0-portable.zip",
+        "size": 3983541,
+        "sha256": "44409b37c22bf228830d640e06d3d8f043768c1160198b4b7256075a6a51ebe8"
       },
       "older": [
+        {
+          "version": "0.4.0",
+          "portable": {
+            "url": "packages/winboard/WinBoard-0.4.0-portable.zip",
+            "size": 3961120,
+            "sha256": "a136db85c41b76e5ca7a94d799f91b0bcb246c8c70805bc46c1a004d58d169fa"
+          }
+        },
         {
           "version": "0.3.0",
           "portable": {
@@ -119,6 +127,25 @@
         "url": "packages/winlense/WinLense-0.1.0-portable.zip",
         "size": 4394144,
         "sha256": "8e504605a60e84ea94f0fe54a71a444fb5cb7c90ee82a26148454a21ddd8070d"
+      }
+    },
+    {
+      "id": "winshears",
+      "name": "WinShears",
+      "version": "0.2.0",
+      "about": {
+        "it": "Mostra che cosa occupa spazio sul disco, dice quanto è sicuro eliminare ogni file, trova i doppioni e pulisce.",
+        "en": "Shows what takes up space on a disk, says how safe each file is to delete, finds duplicates and cleans up."
+      },
+      "icon": "icons/winshears.png",
+      "exe": "WinShears.exe",
+      "close": {
+        "argument": "--exit"
+      },
+      "portable": {
+        "url": "packages/winshears/WinShears-0.2.0-portable.zip",
+        "size": 449188,
+        "sha256": "9c7cd5d8433db175926d24c2ee4fe3f1dcaa68b3936ab0093cc0de0f32c351bd"
       }
     }
   ],

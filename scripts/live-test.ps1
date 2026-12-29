@@ -180,11 +180,25 @@ Assert "back to WinIsland $old" ((Atoll @('--catalog', $ours, '--install', 'wini
 Assert 'the older version is installed and remembered' ((Get-ItemPropertyValue "$keys\{092F542C-8D43-4E49-B6A8-69A03702070D}_is1" DisplayVersion) -eq $old -and (& $kept) -eq $old)
 Assert 'an unknown version is refused' ((Atoll @('--catalog', $ours, '--install', 'winisland', '--version', '9.9')) -eq 1)
 Assert 'and forward again' ((Atoll @('--catalog', $ours, '--install', 'winisland')) -eq 0 -and -not (& $kept))
-foreach ($id in 'winreef', 'winboard', 'winlense') { Assert "install $id" ((Atoll @('--catalog', $ours, '--install', $id)) -eq 0) }
-# The installed copy of WinLense opens, and Atoll closes it to remove it.
-$lense = Start-Process "$programs\WinLense\WinLense.exe" -PassThru
-Start-Sleep 5
-Assert 'WinLense opens' (-not $lense.HasExited)
-foreach ($id in 'winisland', 'winreef', 'winboard', 'winlense') { Assert "remove $id" ((Atoll @('--catalog', $ours, '--remove', $id)) -eq 0) }
-Assert 'WinLense was closed' ($lense.WaitForExit(5000))
+# Every other app: the version before the latest is installed and opened, updated while it is open,
+# opened again by Atoll, then closed and removed.
+$list = (Get-Content $ours -Raw -Encoding UTF8 | ConvertFrom-Json).apps | Where-Object id -ne 'winisland'
+foreach ($app in $list) {
+    $folder = "$programs\$($app.name)"
+    $first = if ($app.older) { $app.older[0].version } else { $app.version }
+    $shown = { Get-ItemPropertyValue "$keys\Atoll.$($app.id)" DisplayVersion }
+    $open = { @(Get-Process $app.name -ErrorAction SilentlyContinue | Where-Object Path -eq "$folder\$($app.exe)") }
+    Assert "install $($app.id) $first" ((Atoll @('--catalog', $ours, '--install', $app.id, '--version', $first)) -eq 0 -and (& $shown) -eq $first)
+    Start-Process "$folder\$($app.exe)"
+    Start-Sleep 5
+    Assert "$($app.name) $first opens" ((& $open).Count -gt 0)
+    if ($first -ne $app.version) {
+        Assert "update $($app.id) to $($app.version)" ((Atoll @('--catalog', $ours, '--install', $app.id)) -eq 0 -and (& $shown) -eq $app.version)
+        Start-Sleep 5
+        Assert "$($app.name) $($app.version) opens again" ((& $open).Count -gt 0)
+    }
+    Assert "remove $($app.id)" ((Atoll @('--catalog', $ours, '--remove', $app.id)) -eq 0)
+    Assert "$($app.name) was closed" ((& $open).Count -eq 0)
+}
+Assert 'remove winisland' ((Atoll @('--catalog', $ours, '--remove', 'winisland')) -eq 0)
 Write-Host 'LIVE TEST PASSED'
