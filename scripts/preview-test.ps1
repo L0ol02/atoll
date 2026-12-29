@@ -128,12 +128,25 @@ Write-Host "film: $n pictures"
 Point-At 500 640
 
 # The news: they move on by themselves, wait for the pointer, and answer to dots and buttons.
-$slide = { $i = Grab 170 236 300 24; $m = New-Object IO.MemoryStream; $i.Save($m, [System.Drawing.Imaging.ImageFormat]::Bmp); $i.Dispose(); [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($m.ToArray())) }
-$one = & $slide; Start-Sleep 7
-Assert 'the news move on' ((& $slide) -ne $one)
-Point-At 420 300; Start-Sleep 1
-$one = & $slide; Start-Sleep 8
-Assert 'and wait while the pointer is on them' ((& $slide) -eq $one)
+# The sea shows through the banner, so only the white letters of the title are compared.
+function Title {
+    $image = Grab 146 234 330 26
+    $white = foreach ($y in 0..25) { foreach ($x in 0..329) { $c = $image.GetPixel($x, $y); if ([Math]::Min($c.R, [Math]::Min($c.G, $c.B)) -gt 200) { $y * 330 + $x } } }
+    $image.Dispose()
+    , @($white)
+}
+function Alike($a, $b) {
+    $both = @($a | Where-Object { $b -contains $_ }).Count
+    $share = 2 * $both / [Math]::Max(1, $a.Count + $b.Count)
+    Write-Host ("titles: {0} and {1} white points, {2:P0} the same" -f $a.Count, $b.Count, $share)
+    if ($a.Count -lt 100 -or $b.Count -lt 100) { throw 'FAILED: there is no title to compare' }
+    $share -gt 0.9
+}
+$one = Title; Start-Sleep 7; $two = Title
+Assert 'the news move on' (-not (Alike $one $two))
+Point-At 420 300; Start-Sleep 2
+$one = Title; Shot 'news-held'; Start-Sleep 8; $two = Title
+Assert 'and wait while the pointer is on them' (Alike $one $two)
 foreach ($n in 1, 2, 3, 0) { Click (892 + 16 * $n) 294; Start-Sleep -Milliseconds 1900; Shot "news-$n" }
 Assert 'the pictures are kept' (@(Get-ChildItem "$data\cache\news" -Filter *.png).Count -eq 4)
 Click (892 + 48) 294; Start-Sleep 1
