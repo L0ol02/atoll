@@ -12,6 +12,8 @@ One window to install, update and remove the apps of the suite on Windows 10 and
 
 Everything is installed for your user only, without administrator rights. The interface is in Italian and English, and follows the colour chosen in WinIsland.
 
+A small mascot beside the headline shows what Atoll is doing. It can be turned off in the settings, and it stands still when animations are off.
+
 ## Start
 
 Download **[Atoll.exe](https://github.com/L0ol02/atoll/releases/latest/download/Atoll.exe)** and open it. It is the only download you need: Atoll gets the apps by itself. The file is not signed, so SmartScreen may ask for confirmation the first time.
@@ -49,7 +51,9 @@ This copies the files to [`packages`](packages) and updates the catalogue. Commi
 
 ## Publish a new Atoll
 
-Raise `version` in `Cargo.toml`, push, and publish a GitHub release with the tag `atoll-<version>`. GitHub builds and tests it, then attaches `Atoll.exe` after a few minutes. To offer it to the copies already installed, download that file and run `python scripts/publish.py atoll <version> path/to/folder`, then commit `catalog.json`.
+Raise the version in `Cargo.toml`, `app.rc` and `app.manifest`, and push to a branch `feature/…`: GitHub builds and tests `Atoll.exe`. Run `python scripts/publish.py atoll <version> path/to/folder` on that file and put `packages` and `catalog.json` on `main`: from then on every installed Atoll offers it.
+
+For new downloads, publish a GitHub release with the tag `atoll-<version>`. GitHub builds and tests the file again, then attaches it.
 
 ## Command line
 
@@ -80,6 +84,7 @@ cargo build --release --locked
 | `src/catalog.rs`, `src/package.rs` | The catalogue, versions, and unpacking with rollback. No Windows code, tested everywhere |
 | `src/win/` | Downloads, registry, installation steps and the worker thread |
 | `src/ui/` | The window. `scene.rs` holds the opening animation and the moving sea |
+| `src/mascot.rs`, `src/ui/mascot.rs` | The mascot: its movement, tested everywhere, and its drawing |
 | `scripts/live-test.ps1` | A whole install, update and removal of a sample app, run on GitHub's Windows machines |
 
 `atoll.exe --qa-render <folder>` draws every page with sample data.

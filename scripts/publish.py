@@ -13,7 +13,6 @@ import json
 import pathlib
 import shutil
 
-REPOSITORY = "L0ol02/atoll"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CATALOG = ROOT / "catalog.json"
 
@@ -30,9 +29,9 @@ def package(file, url):
     return {"url": url, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 
-def keep(file, id):
+def keep(file, id, name=None):
     """Copies a package in the repository. Its address is relative to the catalogue's."""
-    path = f"packages/{id}/{file.name}"
+    path = f"packages/{id}/{name or file.name}"
     (ROOT / path).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(file, ROOT / path)
     return package(file, path)
@@ -47,8 +46,8 @@ def main():
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
     if options.id == "atoll":
         name, file = "Atoll", find(options.folder, "Atoll.exe")
-        url = f"https://github.com/{REPOSITORY}/releases/download/atoll-{options.version}/Atoll.exe"
-        catalog["atoll"] = {"version": options.version, "package": package(file, url)}
+        copy = keep(file, "atoll", f"Atoll-{options.version}.exe")
+        catalog["atoll"] = {"version": options.version, "package": copy}
     else:
         app = next((a for a in catalog["apps"] if a["id"] == options.id), None)
         if app is None:

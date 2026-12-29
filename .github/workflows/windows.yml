@@ -36,6 +36,15 @@ jobs:
       - name: Install, update and remove a sample app
         shell: powershell
         run: scripts\live-test.ps1 -Atoll target\release\atoll.exe
+      # The tested file, also in the log, for whoever cannot reach the storage of the artifacts.
+      - name: Print Atoll.exe
+        if: startsWith(github.ref_name, 'feature/')
+        run: |
+          $file = 'target\release\atoll.exe'
+          Write-Output "SHA256 $((Get-FileHash $file).Hash)"
+          $text = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
+          Write-Output "FILE Atoll.exe BEGIN"
+          for ($k = 0; $k -lt $text.Length; $k += 8000) { Write-Output "FILE $($text.Substring($k, [Math]::Min(8000, $text.Length - $k)))" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
