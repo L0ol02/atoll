@@ -168,11 +168,11 @@
     }
   ],
   "atoll": {
-    "version": "0.2.1",
+    "version": "0.3.0",
     "package": {
-      "url": "https://github.com/L0ol02/atoll/releases/download/atoll-0.2.1/Atoll.exe",
-      "size": 888832,
-      "sha256": "208e7c82dc95df1f8b5729b0d5ada7f391d5f8613bf76f80198c9ba860695c69"
+      "url": "packages/atoll/Atoll-0.3.0.exe",
+      "size": 975360,
+      "sha256": "70f1a9d51d2e11b97017b8d666fc132adfdba86941323ec26cd1fae9feb68c26"
     }
   }
 }
