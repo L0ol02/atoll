@@ -49,6 +49,16 @@ This copies the files to [`packages`](packages) and updates the catalogue. Commi
 | `older` | Versions that can still be chosen, newest first, each with its own `version`, `portable` and `setup`. The script keeps this list |
 | `run` | Name of its value under the user's `Run` key, removed with the app |
 
+## Tell what is new
+
+`news` in the catalogue fills the banner under the headline: one slide for each app, which moves on every six seconds. It needs no new Atoll. Give it a new `id` each time, because who closes the banner sees it again only when the `id` changes. Then run `python scripts/news.py`, which checks it and writes the size and SHA-256 of the pictures. Without `news` there is no banner.
+
+| Field | Meaning |
+|---|---|
+| `about` | The line above every title |
+| `slides` | `app`, `title`, `text` and `color`, the light behind the picture |
+| `picture` | Optional PNG in [`news`](news), up to 1 MB, with square frames in rows: `columns`, `frames`, `fps`. After the last frame it swings between that and `back_to`. One frame is a still picture |
+
 ## Publish a new Atoll
 
 Raise the version in `Cargo.toml`, `app.rc` and `app.manifest`, and push to a branch `feature/…`: GitHub builds and tests `Atoll.exe`. Run `python scripts/publish.py atoll <version> path/to/folder` on that file and put `packages` and `catalog.json` on `main`: from then on every installed Atoll offers it.
@@ -82,6 +92,7 @@ cargo build --release --locked
 | Path | Content |
 |---|---|
 | `src/catalog.rs`, `src/package.rs` | The catalogue, versions, and unpacking with rollback. No Windows code, tested everywhere |
+| `src/news.rs` | The news and the banner that slides, tested everywhere |
 | `src/win/` | Downloads, registry, installation steps and the worker thread |
 | `src/ui/` | The window. `scene.rs` holds the opening animation and the moving sea |
 | `src/mascot.rs`, `src/ui/mascot.rs` | The mascot: its movement, tested everywhere, and its drawing |

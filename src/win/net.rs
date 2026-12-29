@@ -152,6 +152,11 @@ fn sha256(data: &[u8]) -> Option<String> {
         .then(|| hash.iter().map(|b| format!("{b:02x}")).collect())
 }
 /// Downloads a package and returns it only if size and SHA-256 match the catalogue.
+/// Whether the data are exactly what the catalogue promised.
+pub fn matches(data: &[u8], package: &Package) -> bool {
+    let same = || sha256(data).is_some_and(|hash| hash.eq_ignore_ascii_case(&package.sha256));
+    data.len() as u64 == package.size && same()
+}
 pub fn package(
     base: &str,
     package: &Package,
@@ -163,8 +168,7 @@ pub fn package(
     let data = get(&address, total, cancel, &mut |done| {
         progress(done as f32 / total as f32)
     })?;
-    let same = sha256(&data).is_some_and(|hash| hash.eq_ignore_ascii_case(&package.sha256));
-    if data.len() as u64 != total || !same {
+    if !matches(&data, package) {
         return Err(wrong());
     }
     Ok(data)

@@ -1,4 +1,4 @@
-﻿ATOLL · PROVA DELLA MASCOTTE
+﻿ATOLL · PROVA DEL BANNER DELLE NOVITÀ
 
 COME SI AVVIA
 Estrai tutto lo ZIP in una cartella e apri Atoll.exe. Non si installa nulla.
@@ -6,14 +6,17 @@ Se Windows mostra "PC protetto", scegli Ulteriori informazioni > Esegui comunque
 il file non ha una firma digitale. Puoi tenere aperto anche il tuo Atoll normale.
 
 COSA PROVARE IN DUE MINUTI
-1. Guarda l'apertura: il nucleo si sveglia e i quattro segmenti prendono velocità.
-2. Passa il puntatore sulla mascotte, in alto a destra.
-3. Usa i pulsanti in alto (Puntatore, Pensa, Lavora, Riuscito, Errore, Dorme).
-   Mostrano le reazioni senza fare altro. "Riposo" ferma quelle che continuano.
-   Questi pulsanti esistono solo in questa prova.
-4. Installa WinReef: la mascotte lavora durante il download e poi festeggia.
-   Il download è vero, ma l'app finisce solo nella cartella della prova.
-5. Lascia la finestra ferma per un minuto: la mascotte si addormenta.
+1. Aspetta l'apertura: sotto il titolo si apre il banner delle novità.
+2. Guardalo scorrere: una scheda per app, circa sei secondi ciascuna.
+3. Tieni il puntatore sul banner: si ferma, così puoi leggere.
+4. Usa i pallini per passare da una scheda all'altra.
+5. Premi Installa nel banner: il download è vero, ma l'app finisce solo nella
+   cartella della prova.
+6. Chiudi con la X e riapri Atoll: il banner torna solo con una nuova notizia.
+   Se non lo chiudi, lo ritrovi a ogni apertura.
+   Per rivederlo dopo averlo chiuso, cancella la cartella "Atoll-prova-dati".
+I pulsanti in alto (Puntatore, Pensa, Lavora...) sono quelli della prova della
+mascotte ed esistono solo qui.
 
 COME SI SPEGNE LA MASCOTTE
 Impostazioni (i due cursori in alto) > Mascotte. La scelta resta al riavvio.

@@ -189,6 +189,36 @@ pub fn render(folder: &Path) -> Result<(), String> {
         (app.hover, app.focus) = (None, None);
         shot(app, folder, &format!("older-{tag}"), size, 1.0)?;
     }
+    // The news, still and while a slide gives way to the next.
+    let news = app.catalog.news().ok_or("no news")?;
+    for slide in &news.slides {
+        let file = format!("news/{}.png", slide.app);
+        if let Ok(png) = std::fs::read(file) {
+            app.painter.picture(&view::news_key(&slide.app), &png);
+        }
+    }
+    for english in [false, true] {
+        i18n::set_english(english);
+        let tag = if english { "en" } else { "it" };
+        sample(app, latest);
+        for index in 0..news.slides.len() {
+            app.news = None;
+            app.show_news(news.clone());
+            app.carousel.open.jump(1.0);
+            (app.carousel.index, app.carousel.time) = (index, 1.0);
+            let small = (MIN_WIDTH, MIN_HEIGHT);
+            let (page, scale) = if index == 1 {
+                (small, 1.0)
+            } else {
+                (size, 1.5)
+            };
+            shot(app, folder, &format!("news-{index}-{tag}"), page, scale)?;
+        }
+    }
+    app.carousel.go(0, true);
+    app.carousel.shift.jump(-0.4);
+    shot(app, folder, "news-moving", size, 1.0)?;
+    app.news = None;
     // A longer catalogue, to see the list scroll.
     let entry = app.catalog.apps[1].clone();
     for n in 0..5 {

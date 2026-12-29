@@ -4,6 +4,7 @@ use crate::{
     brand,
     catalog::{resolve, App, Catalog, Release},
     i18n::t,
+    news::News,
 };
 use std::{
     collections::HashSet,
@@ -23,6 +24,8 @@ const MAX_ICON: u64 = 512 * 1024;
 pub enum Job {
     /// Read the catalogue again.
     Refresh,
+    /// Fetch the pictures of the news.
+    News(News),
     Install(App),
     /// Save the portable ZIP in a folder.
     Zip(App, PathBuf),
@@ -33,7 +36,7 @@ impl Job {
     /// The app the job is about; `atoll` for Atoll itself, nothing for the catalogue.
     pub fn id(&self) -> Option<&str> {
         match self {
-            Job::Refresh => None,
+            Job::Refresh | Job::News(_) => None,
             Job::Install(app) | Job::Zip(app, _) | Job::Remove(app) => Some(&app.id),
             Job::UpdateSelf(_) => Some(apps::SELF_ID),
         }
@@ -50,6 +53,8 @@ pub enum Stage {
 pub enum Event {
     Catalog(Result<Catalog, String>),
     Icon(String, Vec<u8>),
+    /// Ready to be shown, with the pictures that could be read, by app.
+    News(News, Vec<(String, Vec<u8>)>),
     Stage(String, Stage),
     /// The job, and the file it produced if any.
     Done(Job, Option<PathBuf>),
@@ -119,7 +124,10 @@ fn lock<T>(value: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 impl Shared {
     fn perform(&self, job: Job, report: &dyn Fn(Event)) {
         let Some(id) = job.id().map(str::to_string) else {
-            return self.refresh(report);
+            return match job {
+                Job::News(news) => self.news(news, report),
+                _ => self.refresh(report),
+            };
         };
         self.cancel.store(false, Ordering::Relaxed);
         *lock(&self.current) = Some(id.clone());
@@ -144,7 +152,7 @@ impl Shared {
         };
         let plain = net::Failure::Message;
         match job {
-            Job::Refresh => Ok(None),
+            Job::Refresh | Job::News(_) => Ok(None),
             Job::Install(app) => {
                 let data = fetch(app.installer())?;
                 stage(Stage::Installing);
@@ -188,6 +196,44 @@ impl Shared {
                 report(Event::Icon(app.id, png));
             }
         }
+    }
+    /// Pictures are kept until the news change. A slide can do without its own.
+    fn news(&self, news: News, report: &dyn Fn(Event)) {
+        let folder = settings::cache().map(|c| c.join("news"));
+        let mut pictures = Vec::new();
+        let mut names = Vec::new();
+        for slide in &news.slides {
+            let Some(package) = slide.picture.as_ref().map(|p| &p.package) else {
+                continue;
+            };
+            let name = format!("{}.png", package.sha256.to_lowercase());
+            let file = folder.as_ref().map(|f| f.join(&name));
+            let kept = file.as_ref().and_then(|f| std::fs::read(f).ok());
+            let data = match kept.filter(|data| net::matches(data, package)) {
+                Some(data) => Some(data),
+                None => {
+                    let never = AtomicBool::new(false);
+                    let data = net::package(&self.base, package, &never, &mut |_| {}).ok();
+                    if let (Some(file), Some(data)) = (&file, &data) {
+                        let _ = settings::write(file, data);
+                    }
+                    data
+                }
+            };
+            pictures.extend(data.map(|data| (slide.app.clone(), data)));
+            names.push(name);
+        }
+        for old in folder
+            .iter()
+            .filter_map(|f| f.read_dir().ok())
+            .flatten()
+            .flatten()
+        {
+            if !names.iter().any(|name| old.file_name() == name.as_str()) {
+                let _ = std::fs::remove_file(old.path());
+            }
+        }
+        report(Event::News(news, pictures));
     }
     fn icon(&self, app: &App) -> Option<Vec<u8>> {
         let address = resolve(&self.base, app.icon.as_ref()?);

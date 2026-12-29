@@ -18,6 +18,8 @@ pub struct Settings {
     pub zoom: u32,
     pub animations: bool,
     pub mascot: bool,
+    /// The news already read and closed.
+    pub news_closed: String,
     /// Where portable ZIPs go; empty means Downloads.
     pub zip_folder: String,
     pub width: i32,
@@ -35,6 +37,7 @@ impl Default for Settings {
             zoom: 100,
             animations: true,
             mascot: true,
+            news_closed: String::new(),
             zip_folder: String::new(),
             width: 980,
             height: 660,

@@ -619,7 +619,7 @@ impl Painter {
         self.pictures.insert(key.into(), png.to_vec());
         self.bitmaps.borrow_mut().retain(|(name, _), _| name != key);
     }
-    fn decode(&self, png: &[u8], side: u32) -> Result<ID2D1Bitmap> {
+    fn decode(&self, png: &[u8], side: Option<u32>) -> Result<ID2D1Bitmap> {
         unsafe {
             let stream = self.imaging.CreateStream()?;
             stream.InitializeFromMemory(png)?;
@@ -638,9 +638,49 @@ impl Painter {
                 0.0,
                 WICBitmapPaletteTypeCustom,
             )?;
+            let Some(side) = side else {
+                return self.target().CreateBitmapFromWicBitmap(&ready, None);
+            };
             let scaler = self.imaging.CreateBitmapScaler()?;
             scaler.Initialize(&ready, side, side, WICBitmapInterpolationModeFant)?;
             self.target().CreateBitmapFromWicBitmap(&scaler, None)
+        }
+    }
+    /// Draws one square frame of a registered picture that holds many. Returns false if there is
+    /// none. Only the pictures drawn between two calls of `rest` stay in memory.
+    pub fn frame(&self, key: &str, columns: u32, frame: u32, r: Rect) -> bool {
+        let slot = (key.to_string(), 0);
+        if !self.bitmaps.borrow().contains_key(&slot) {
+            let bitmap = self.pictures.get(key).map(|png| self.decode(png, None));
+            let Some(Ok(bitmap)) = bitmap else {
+                return false;
+            };
+            self.bitmaps.borrow_mut().insert(slot.clone(), bitmap);
+        }
+        let bitmaps = self.bitmaps.borrow();
+        let bitmap = &bitmaps[&slot];
+        let side = unsafe { bitmap.GetSize() }.width / columns as f32;
+        let (x, y) = (
+            (frame % columns) as f32 * side,
+            (frame / columns) as f32 * side,
+        );
+        // Half a pixel inside, so that the next frame does not show at the edge.
+        let from = rect(x, y, side, side).inset(0.5).d2d();
+        let mode = D2D1_BITMAP_INTERPOLATION_MODE_LINEAR;
+        unsafe {
+            self.target()
+                .DrawBitmap(bitmap, Some(&r.d2d()), self.opacity, mode, Some(&from));
+        }
+        true
+    }
+    /// Frees the pictures with many frames, except these.
+    pub fn rest(&self, keep: &[&str]) {
+        let mut bitmaps = self.bitmaps.borrow_mut();
+        if bitmaps
+            .keys()
+            .any(|(key, side)| *side == 0 && !keep.contains(&key.as_str()))
+        {
+            bitmaps.retain(|(key, side), _| *side > 0 || keep.contains(&key.as_str()));
         }
     }
     /// Draws a registered square picture. Returns false if there is none.
@@ -651,7 +691,7 @@ impl Painter {
         let side = (r.w * self.scale).round().max(1.0) as u32;
         let slot = (key.to_string(), side);
         if !self.bitmaps.borrow().contains_key(&slot) {
-            let Ok(bitmap) = self.decode(png, side) else {
+            let Ok(bitmap) = self.decode(png, Some(side)) else {
                 return false;
             };
             self.bitmaps.borrow_mut().insert(slot.clone(), bitmap);

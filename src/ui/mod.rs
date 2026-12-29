@@ -12,6 +12,7 @@ use crate::{
     i18n::{self, t},
     mascot::{Look as Figure, Mascot, State as Mood},
     motion::Spring,
+    news::{Carousel, News},
     win::{
         apps::{self, Installed},
         jobs::{known_catalog, Event, Job, Stage, Worker},
@@ -112,6 +113,10 @@ pub enum Hit {
     Panel,
     Confirm,
     Dismiss,
+    /// A dot of the banner, its button, its cross.
+    Slide(usize),
+    SlideButton(Do),
+    CloseNews,
     Choice(Choice),
     /// Only in a preview: plays a reaction without its cause.
     Try(Mood),
@@ -184,6 +189,9 @@ pub struct App {
     time: f32,
     opening: f32,
     pulse: Option<f32>,
+    /// What is new, once its pictures are here, and the slide in view.
+    news: Option<News>,
+    carousel: Carousel,
     mascot: Mascot,
     /// Something in the current run of jobs went wrong.
     failed: bool,
@@ -244,6 +252,8 @@ impl App {
             time: 0.0,
             opening: 0.0,
             pulse: None,
+            news: None,
+            carousel: Carousel::default(),
             mascot: Mascot::default(),
             failed: false,
             cheer: false,
@@ -419,8 +429,15 @@ impl App {
                 self.online = Some(result.map(|catalog| self.catalog = catalog));
                 self.menu = None;
                 self.survey();
+                self.look_for_news();
             }
             Event::Icon(id, png) => self.painter.picture(&id, &png),
+            Event::News(news, pictures) => {
+                for (app, png) in pictures {
+                    self.painter.picture(&view::news_key(&app), &png);
+                }
+                self.show_news(news);
+            }
             Event::Stage(id, stage) => {
                 let motion = self.motion();
                 let card = self.cards.entry(id).or_default();
@@ -459,6 +476,51 @@ impl App {
                 self.say(t("Annullato", "Cancelled"));
             }
         }
+    }
+    /// Asks for the pictures of news not seen yet.
+    fn look_for_news(&mut self) {
+        let news = self.catalog.news();
+        let known = self.news.as_ref().map(|n| &n.id);
+        if news.as_ref().map(|n| &n.id) == known {
+            return;
+        }
+        self.news = None;
+        self.carousel = Carousel::default();
+        let new = news.filter(|n| n.id != self.settings.news_closed);
+        if let (Some(news), Some(worker)) = (new, &self.worker) {
+            worker.add(Job::News(news));
+        }
+    }
+    fn show_news(&mut self, news: News) {
+        if self.news.as_ref().is_some_and(|now| now.id == news.id) {
+            return;
+        }
+        self.news = Some(news);
+        self.carousel = Carousel::default();
+        self.carousel.open.to = 1.0;
+        if !self.motion() {
+            self.carousel.open.jump(1.0);
+        }
+    }
+    fn close_news(&mut self) {
+        if let Some(news) = &self.news {
+            self.settings.news_closed = news.id.clone();
+            self.save();
+        }
+        self.carousel.open.to = 0.0;
+        if !self.motion() {
+            self.carousel.open.jump(0.0);
+        }
+        (self.focus, self.light.target) = (None, None);
+    }
+    /// Someone is reading the banner, or doing something in front of it.
+    fn reading(&self) -> bool {
+        let (x, y) = (
+            self.pointer.x as f32 / self.painter.scale,
+            self.pointer.y as f32 / self.painter.scale,
+        );
+        let on = |hit| matches!(hit, Hit::Slide(_) | Hit::SlideButton(_) | Hit::CloseNews);
+        self.modal() || view::banner(self).contains(x, y) || self.keys && self.focus.is_some_and(on)
     }
     fn react(&mut self, mood: Mood) {
         if !self.minimized && self.motion() {
@@ -560,7 +622,7 @@ impl App {
                 }
             }
             Job::UpdateSelf(_) => self.later.extend(file.map(Later::Restart)),
-            Job::Refresh => {}
+            Job::Refresh | Job::News(_) => {}
         }
     }
     fn act(&mut self, hit: Hit) {
@@ -585,6 +647,13 @@ impl App {
             Hit::Panel => {}
             Hit::Confirm => self.confirm(),
             Hit::Choice(choice) => self.choose(choice),
+            Hit::Slide(index) => self.carousel.go(index, self.motion()),
+            Hit::SlideButton(what) => {
+                if let Some(index) = view::slide_app(self, self.carousel.index) {
+                    self.act_card(index, what);
+                }
+            }
+            Hit::CloseNews => self.close_news(),
             Hit::Try(mood) => self.try_out(mood),
         }
         self.wake();
@@ -830,6 +899,7 @@ impl App {
             || self.opening < scene::OPENING
             || self.pulse.is_some()
             || self.fade.moving()
+            || self.carousel.moving()
             || self.scroll.moving()
             || self.light.alpha.moving()
             || self.light.sides.iter().any(Spring::moving)
@@ -873,6 +943,17 @@ impl App {
         }
         if self.active {
             self.quiet += dt;
+        }
+        // The banner waits for the opening to finish.
+        if self.opening >= scene::OPENING {
+            self.carousel.step(dt);
+            if let Some(news) = self.news.as_ref().filter(|_| self.sea()) {
+                let slides = news.slides.len();
+                self.carousel.advance(dt, slides, self.reading());
+            }
+            if self.carousel.open.to == 0.0 && !self.carousel.open.moving() {
+                self.news = None;
+            }
         }
         if self.animated() {
             self.mascot.advance(dt);

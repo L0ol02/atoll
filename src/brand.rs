@@ -5,7 +5,11 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// touches what is installed. Built with `--features preview`.
 pub const PREVIEW: bool = cfg!(feature = "preview");
 /// The list of apps. Adding an app to the suite means adding it to this file, not to Atoll.
-pub const CATALOG_URL: &str = "https://raw.githubusercontent.com/L0ol02/atoll/main/catalog.json";
+/// A preview reads the one of the branch it was built from.
+pub const CATALOG_URL: &str = match option_env!("ATOLL_PREVIEW_CATALOG") {
+    Some(address) if PREVIEW => address,
+    _ => "https://raw.githubusercontent.com/L0ol02/atoll/main/catalog.json",
+};
 /// Shown until the online list has been read for the first time.
 pub const BUILT_IN_CATALOG: &[u8] = include_bytes!("../catalog.json");
 /// Icons of the apps known at build time, so they show without a connection.

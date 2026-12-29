@@ -1,4 +1,5 @@
 //! The list of apps and the packages Atoll can download. No Windows code, so it is tested everywhere.
+use crate::news::News;
 use serde::Deserialize;
 use std::cmp::Ordering;
 
@@ -14,6 +15,8 @@ pub struct Catalog {
     #[serde(default)]
     pub atoll: Option<Release>,
     pub apps: Vec<App>,
+    #[serde(default)]
+    news: serde_json::Value,
 }
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Release {
@@ -92,7 +95,7 @@ fn plain_name(name: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || " .-_".contains(c))
 }
 impl Package {
-    fn check(&self) -> Result<(), String> {
+    pub fn check(&self) -> Result<(), String> {
         if self.sha256.len() != 64 || !self.sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err(format!("{}: sha256", self.url));
         }
@@ -203,6 +206,12 @@ impl Catalog {
             Version::parse(&own.version).ok_or("atoll: version")?;
         }
         Ok(catalog)
+    }
+    /// What to tell when Atoll opens, about apps that are still in the list.
+    pub fn news(&self) -> Option<News> {
+        let mut news = News::parse(self.news.clone())?;
+        news.slides.retain(|slide| self.app(&slide.app).is_some());
+        (!news.slides.is_empty()).then_some(news)
     }
     pub fn app(&self, id: &str) -> Option<&App> {
         self.apps.iter().find(|app| app.id == id)

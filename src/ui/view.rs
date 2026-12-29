@@ -15,14 +15,37 @@ const HERO: f32 = 206.0;
 const CARD: f32 = 186.0;
 const GAP: f32 = 10.0;
 const FOOTER: f32 = 34.0;
+/// Height of the news.
+const BANNER: f32 = 104.0;
 
 pub fn list_area(app: &App) -> Rect {
+    let top = HERO + (BANNER + GAP) * open(app);
     rect(
         MARGIN,
-        HERO,
+        top,
         app.width - 2.0 * MARGIN,
-        app.height - HERO - FOOTER,
+        app.height - top - FOOTER,
     )
+}
+/// How far the banner of the news is open.
+fn open(app: &App) -> f32 {
+    match app.news {
+        Some(_) => app.carousel.open.at.clamp(0.0, 1.0),
+        None => 0.0,
+    }
+}
+pub fn banner(app: &App) -> Rect {
+    let width = app.width - 2.0 * MARGIN;
+    rect(MARGIN, HERO, width, BANNER * open(app))
+}
+/// Name of the picture of a slide, apart from the icon of the same app.
+pub fn news_key(app: &str) -> String {
+    format!("news:{app}")
+}
+/// Place in the catalogue of the app a slide is about.
+pub fn slide_app(app: &App, slide: usize) -> Option<usize> {
+    let id = &app.news.as_ref()?.slides.get(slide)?.app;
+    app.catalog.apps.iter().position(|a| a.id == *id)
 }
 /// Top and bottom of a card inside the list.
 pub fn card_span(_: &App, index: usize) -> (f32, f32) {
@@ -59,6 +82,7 @@ pub fn draw(app: &mut App) {
     let modal = app.modal();
     title(app);
     hero(app);
+    news(app, !modal);
     cards(app, !modal);
     footer(app);
     if !modal {
@@ -335,6 +359,107 @@ fn hero(app: &mut App) {
     }
     app.painter.opacity = 1.0;
 }
+/// One slide for each app: its picture in motion, what is new, and what can be done now.
+fn news(app: &mut App, lit: bool) {
+    let r = banner(app);
+    let Some(news) = app.news.clone().filter(|_| r.h > 1.0) else {
+        app.painter.rest(&[]);
+        return;
+    };
+    let shown = r.h / BANNER;
+    app.painter.opacity = shown;
+    let radius = 18.0f32.min(r.h / 2.0);
+    app.painter.fill(r, radius, wash(FLOAT, 0.84));
+    app.painter.clip(r);
+    let (index, past) = (app.carousel.index, app.carousel.past);
+    let shift = app.carousel.shift.at;
+    let keys = [index, past.0].map(|i| news.slides.get(i).map(|s| news_key(&s.app)));
+    let keep: Vec<&str> = keys.iter().flatten().map(String::as_str).collect();
+    app.painter
+        .rest(&keep[..if shift == 0.0 { 1 } else { keep.len() }]);
+    let place = |x: f32| rect(r.x + x * r.w, r.y, r.w, BANNER);
+    if shift != 0.0 {
+        slide(app, &news, past.0, past.1, place(shift - shift.signum()));
+    }
+    slide(app, &news, index, app.carousel.time, place(shift));
+    app.painter.opacity = shown;
+    // The controls stay in place while the slides pass.
+    let what = slide_app(app, index).and_then(|i| {
+        let entry = &app.catalog.apps[i];
+        let installed = app.card(&entry.id).is_some_and(|c| c.installed.is_some());
+        match (app.stage(&entry.id), installed, app.has_update(entry)) {
+            (Some(_), ..) => None,
+            (_, false, _) => Some((t("Installa", "Install"), Do::Install)),
+            (_, _, true) => Some((t("Aggiorna", "Update"), Do::Install)),
+            _ => Some((t("Apri", "Open"), Do::Open)),
+        }
+    });
+    if lit
+        && app
+            .light
+            .target
+            .is_some_and(|l| l.y >= r.y && l.y < r.bottom())
+    {
+        light(app);
+    }
+    if let Some((label, what)) = what {
+        // Out of the way while a text passes under it.
+        app.painter.opacity = shown * (1.0 - shift.abs()).max(0.0);
+        let width = button_width(app, label, 16.0);
+        let place = rect(r.right() - 16.0 - width, r.y + 38.0, width, 32.0);
+        button(app, place, label, Hit::SlideButton(what), Tone::Accent);
+        app.painter.opacity = shown;
+    }
+    let count = news.slides.len();
+    if count > 1 {
+        for i in 0..count {
+            let x = r.right() - 24.0 - (count - 1 - i) as f32 * 16.0;
+            let hit = Hit::Slide(i);
+            let (size, color) = match (i == index, hovered(app, hit)) {
+                (true, _) => (3.6, WHITE),
+                (_, true) => (3.2, MUTED),
+                _ => (2.8, FAINT),
+            };
+            app.painter.dot(x, r.y + 88.0, size, color);
+            push(app, rect(x - 8.0, r.y + 78.0, 16.0, 20.0), 8.0, hit);
+        }
+    }
+    let place = rect(r.right() - 36.0, r.y + 7.0, 26.0, 26.0);
+    icon_button(app, place, Glyph::Close, Hit::CloseNews, MUTED);
+    app.painter.unclip();
+    app.painter.opacity = 1.0;
+}
+fn slide(app: &App, news: &News, index: usize, time: f32, r: Rect) {
+    let Some(slide) = news.slides.get(index) else {
+        return;
+    };
+    let p = &app.painter;
+    let picture = rect(r.x + 20.0, r.y + 6.0, 92.0, 92.0);
+    if let Some(tint) = slide.tint() {
+        p.glow(picture.center(), 130.0, 68.0, wash(tint, 0.34));
+    }
+    let drawn = slide.picture.as_ref().is_some_and(|sheet| {
+        let frame = if app.motion() {
+            sheet.frame(time)
+        } else {
+            sheet.still()
+        };
+        p.frame(&news_key(&slide.app), sheet.columns, frame, picture)
+    });
+    if !drawn {
+        p.image(&slide.app, picture.inset(16.0));
+    }
+    let x = picture.right() + 18.0;
+    let width = r.right() - x - 150.0;
+    let line = |y: f32, h: f32| rect(x, r.y + y, width, h);
+    let accent = app.accent();
+    let about = t(&news.about.it, &news.about.en);
+    p.text(about, line(13.0, 16.0), 10, true, accent, Align::Left);
+    let title = t(&slide.title.it, &slide.title.en);
+    p.text(title, line(29.0, 24.0), 15, true, WHITE, Align::Left);
+    let text = t(&slide.text.it, &slide.text.en);
+    p.paragraph(text, line(55.0, 38.0), 12, false, MUTED);
+}
 fn cards(app: &mut App, lit: bool) {
     let area = list_area(app);
     let count = app.catalog.apps.len();
@@ -364,7 +489,7 @@ fn cards(app: &mut App, lit: bool) {
         app.painter.fill(r, 18.0, veil(0.018));
     }
     app.painter.opacity = 1.0;
-    if lit && app.light.target.is_some_and(|r| r.y >= HERO) {
+    if lit && app.light.target.is_some_and(|r| r.y >= area.y) {
         light(app);
     }
     let first = app.hits.len();
@@ -591,6 +716,11 @@ fn hint(app: &App) -> String {
         Some(Hit::Try(_)) => words(
             "Solo in questa prova: mostra la reazione senza fare nulla",
             "Only in this preview: plays the reaction and does nothing else",
+        ),
+        Some(Hit::Slide(_)) => words("Mostra questa novità", "Show this one"),
+        Some(Hit::CloseNews) => words(
+            "Chiudi: ricompare solo quando ci sarà qualcosa di nuovo",
+            "Close: it comes back only when there is something new",
         ),
         Some(Hit::Versions(_)) => words("Scegli la versione", "Choose the version"),
         Some(Hit::Card(i, what)) => {

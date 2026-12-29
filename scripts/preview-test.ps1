@@ -125,7 +125,25 @@ while ($clock.Elapsed.TotalSeconds -lt 24) {
     Start-Sleep -Milliseconds 40
 }
 Write-Host "film: $n pictures"
-Start-Sleep 1
+Point-At 500 640
+
+# The news: they move on by themselves, wait for the pointer, and answer to dots and buttons.
+$slide = { $i = Grab 170 236 300 24; $m = New-Object IO.MemoryStream; $i.Save($m, [System.Drawing.Imaging.ImageFormat]::Bmp); $i.Dispose(); [Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash($m.ToArray())) }
+$one = & $slide; Start-Sleep 7
+Assert 'the news move on' ((& $slide) -ne $one)
+Point-At 420 300; Start-Sleep 1
+$one = & $slide; Start-Sleep 8
+Assert 'and wait while the pointer is on them' ((& $slide) -eq $one)
+foreach ($n in 1, 2, 3, 0) { Click (892 + 16 * $n) 294; Start-Sleep -Milliseconds 1900; Shot "news-$n" }
+Assert 'the pictures are kept' (@(Get-ChildItem "$data\cache\news" -Filter *.png).Count -eq 4)
+Click (892 + 48) 294; Start-Sleep 1
+Click 905 260
+foreach ($i in 1..60) { if (Test-Path "$data\Programs\WinShears\.atoll-version") { break }; Start-Sleep -Milliseconds 250 }
+Assert 'the button of the news installs the app' (Test-Path "$data\Programs\WinShears\WinShears.exe")
+Start-Sleep 1; Shot 'news-installed'
+Click 941 226; Start-Sleep 1
+Shot 'news-closed'
+Assert 'closing is remembered' ((Get-Content "$data\settings.json" -Raw | ConvertFrom-Json).news_closed -ne '')
 Point-At 812 122
 Start-Sleep -Milliseconds 700
 Shot 'pointer'
@@ -217,8 +235,15 @@ function Measure-Atoll($name, $p) {
     $p.Refresh(); $used = ($p.TotalProcessorTime.TotalSeconds - $cpu) / $clock.Elapsed.TotalSeconds * 100
     Write-Host ("measure {0}: {1:N2}% of one processor, {2:N1} MB private, {3:N1} MB working set" -f $name, $used, ($p.PrivateMemorySize64 / 1MB), ($p.WorkingSet64 / 1MB))
 }
+$news = (Get-Content "$PSScriptRoot\..\catalog.json" -Raw -Encoding UTF8 | ConvertFrom-Json).news.id
+'{"language":"it"}' | Set-Content "$data\settings.json"
+$p = Open
+Start-Sleep 6
+Point-At 500 640
+Measure-Atoll 'with the news' $p
+Close $p
 foreach ($on in $true, $false) {
-    @{ language = 'it'; mascot = $on } | ConvertTo-Json | Set-Content "$data\settings.json"
+    @{ language = 'it'; mascot = $on; news_closed = $news } | ConvertTo-Json | Set-Content "$data\settings.json"
     $p = Open
     Start-Sleep 4
     Point-At 500 640

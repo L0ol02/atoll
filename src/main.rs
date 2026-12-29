@@ -7,6 +7,7 @@ mod command;
 mod i18n;
 mod mascot;
 mod motion;
+mod news;
 mod package;
 #[cfg(windows)]
 mod ui;

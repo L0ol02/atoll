@@ -15,6 +15,8 @@ jobs:
       - name: Test
         run: cargo test --locked --features preview
       - name: Build
+        env:
+          ATOLL_PREVIEW_CATALOG: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/catalog.json
         run: cargo build --release --locked --features preview
       - name: Pack
         run: |
