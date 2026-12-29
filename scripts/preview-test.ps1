@@ -198,13 +198,14 @@ $reef.portable.url = "https://raw.githubusercontent.com/L0ol02/atoll/main/$($ree
 [IO.File]::WriteAllText("$env:RUNNER_TEMP\bad.json", ($bad | ConvertTo-Json -Depth 8))
 $p = Open @('--catalog', "`"$env:RUNNER_TEMP\bad.json`"")
 Start-Sleep 3
+$there = Get-Content "$data\Programs\WinReef\.atoll-version"
 Click 530 360
 Start-Sleep -Milliseconds 1700
 Shot 'failed'
 Assert 'it is still in front' (-not (Get-Process WinReef -ErrorAction SilentlyContinue))
 Start-Sleep 3
 Shot 'after-failure'
-Assert 'the version already there stays' ((Get-Content "$data\Programs\WinReef\.atoll-version") -eq '0.4.0')
+Assert 'the version already there stays' ($there -and (Get-Content "$data\Programs\WinReef\.atoll-version") -eq $there)
 
 # Turned off with the switch, and still off after opening again.
 Click 841 26
