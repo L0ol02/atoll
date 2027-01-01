@@ -29,6 +29,7 @@ import pathlib
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -290,7 +291,15 @@ def main(out):
     # The yearly files, then the changes of the last days, which replace them.
     records, waiting, ids = {}, {}, set()
     for part in [*range(2002, TODAY.year + 1), "modified"]:
-        data = json.loads(gzip.decompress(fetch(NVD.format(part))))
+        try:
+            data = json.loads(gzip.decompress(fetch(NVD.format(part))))
+        except urllib.error.HTTPError as error:
+            # The file of a new year can come after it has begun. The changes hold the last eight days,
+            # so nothing is missing until then; after that it is a fault worth stopping for.
+            if error.code == 404 and part == TODAY.year and TODAY.timetuple().tm_yday <= 8:
+                print(f"NVD {part}: not there yet", flush=True)
+                continue
+            raise
         for item in data["vulnerabilities"]:
             cve = item["cve"]
             ids.add(cve["id"])
