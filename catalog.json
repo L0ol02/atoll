@@ -313,11 +313,11 @@
     ]
   },
   "atoll": {
-    "version": "0.3.0",
+    "version": "0.4.0",
     "package": {
-      "url": "packages/atoll/Atoll-0.3.0.exe",
-      "size": 975360,
-      "sha256": "70f1a9d51d2e11b97017b8d666fc132adfdba86941323ec26cd1fae9feb68c26"
+      "url": "packages/atoll/Atoll-0.4.0.exe",
+      "size": 1017856,
+      "sha256": "7349146c715f55447eee40306631cb1fcf4ffa500d10d73127fbd2000373ee64"
     }
   }
 }
