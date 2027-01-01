@@ -4,7 +4,7 @@
     {
       "id": "winisland",
       "name": "WinIsland",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "about": {
         "it": "Un'isola sempre a portata di mano sul desktop: musica, volume, app preferite, timer e file da tenere da parte.",
         "en": "An island that is always at hand on the desktop: music, volume, favourite apps, a timer and files to keep aside."
@@ -12,14 +12,14 @@
       "icon": "icons/winisland.png",
       "exe": "WinIsland.exe",
       "portable": {
-        "url": "packages/winisland/WinIsland-2.0.1-portable.zip",
-        "size": 1139015,
-        "sha256": "7adcdde0f4be32ec003b6df8143c9f6273d809acb3a4137a429f74aa0e4d7b01"
+        "url": "packages/winisland/WinIsland-2.0.2-portable.zip",
+        "size": 1142051,
+        "sha256": "1b04b0f0ffdede20d1f8b6f9ddb2108b7e192a45783428fcac823bb3cc57592e"
       },
       "setup": {
-        "url": "packages/winisland/WinIsland-Setup-v2.0.1.exe",
-        "size": 2852107,
-        "sha256": "3767d0df7cddeecd928f04b0a8cf1ac3991b74b1e369cc1de671670d3d27d76e",
+        "url": "packages/winisland/WinIsland-Setup-v2.0.2.exe",
+        "size": 2854241,
+        "sha256": "5b89a5aabc999ebf9455a00b2ae8f1fac68df5033c48bb908e1e7a7ad74f2103",
         "key": "{092F542C-8D43-4E49-B6A8-69A03702070D}_is1"
       },
       "close": {
@@ -27,6 +27,19 @@
       },
       "run": "WinIsland",
       "older": [
+        {
+          "version": "2.0.1",
+          "portable": {
+            "url": "packages/winisland/WinIsland-2.0.1-portable.zip",
+            "size": 1139015,
+            "sha256": "7adcdde0f4be32ec003b6df8143c9f6273d809acb3a4137a429f74aa0e4d7b01"
+          },
+          "setup": {
+            "url": "packages/winisland/WinIsland-Setup-v2.0.1.exe",
+            "size": 2852107,
+            "sha256": "3767d0df7cddeecd928f04b0a8cf1ac3991b74b1e369cc1de671670d3d27d76e"
+          }
+        },
         {
           "version": "2.0.0",
           "portable": {
@@ -168,8 +181,24 @@
     }
   ],
   "news": {
-    "id": "2026-12-identity",
+    "id": "2027-01-winisland-2.0.2",
     "slides": [
+      {
+        "app": "winisland",
+        "about": {
+          "it": "Novità · WinIsland 2.0.2",
+          "en": "New · WinIsland 2.0.2"
+        },
+        "title": {
+          "it": "Recupera i tuoi preferiti",
+          "en": "It recovers your favourites"
+        },
+        "text": {
+          "it": "Quelli salvati in un altro formato non bloccano più l'isola. Il vecchio file resta come copia.",
+          "en": "Those saved in another format no longer block the island. The old file is kept as a copy."
+        },
+        "color": "8FB8FF"
+      },
       {
         "about": {
           "it": "Novità",
@@ -193,22 +222,6 @@
           "fps": 15,
           "back_to": 23
         }
-      },
-      {
-        "app": "winisland",
-        "about": {
-          "it": "Isola sul desktop",
-          "en": "Island on the desktop"
-        },
-        "title": {
-          "it": "WinIsland",
-          "en": "WinIsland"
-        },
-        "text": {
-          "it": "Musica, volume, timer e file sempre a portata di mano.",
-          "en": "Music, volume, a timer and files, always at hand."
-        },
-        "color": "8FB8FF"
       },
       {
         "app": "winreef",
