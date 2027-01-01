@@ -294,7 +294,7 @@ def main(out):
         try:
             data = json.loads(gzip.decompress(fetch(NVD.format(part))))
         except urllib.error.HTTPError as error:
-            # The file of a new year comes some days late. The changes hold the last eight days,
+            # The file of a new year can come after it has begun. The changes hold the last eight days,
             # so nothing is missing until then; after that it is a fault worth stopping for.
             if error.code == 404 and part == TODAY.year and TODAY.timetuple().tm_yday <= 8:
                 print(f"NVD {part}: not there yet", flush=True)
